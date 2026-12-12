@@ -10,9 +10,19 @@ This repo expects the shared API models checked out beside it:
 
 ```
 Attic/
-  AtticAPI/   shared Codable models (its own repo)
-  Server/     the sync server
-  Apple/      this repo
+  AtticAPI/   attic-api: shared Codable models
+  Server/     attic-server: the sync server
+  Apple/      attic-app: this repo
+```
+
+Clone all three into one folder, under these folder names (the packages refer to
+`../AtticAPI`, and the Docker build copies `AtticAPI/` and `Server/`):
+
+```bash
+mkdir Attic && cd Attic
+git clone https://github.com/anthonycastelli/attic-api.git AtticAPI
+git clone https://github.com/anthonycastelli/attic-server.git Server
+git clone https://github.com/anthonycastelli/attic-app.git Apple
 ```
 
 ## Build
