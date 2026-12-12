@@ -51,6 +51,7 @@ targets:
       path: Attic/Info.plist
       properties:
         CFBundleDisplayName: Attic
+        NSCameraUsageDescription: Attic uses the camera to scan the sign-in code from your server.
         LSApplicationCategoryType: public.app-category.productivity
         # A menu bar app on the Mac: no Dock icon unless a window is open.
         LSUIElement: true
