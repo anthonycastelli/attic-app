@@ -1,5 +1,8 @@
 import AtticAPI
 import Foundation
+#if os(macOS)
+    import SystemConfiguration
+#endif
 
 public extension Int64 {
     /// "2.4 MB", the way Finder writes sizes.
@@ -35,7 +38,8 @@ public enum DeviceName {
     /// gives apps the name people chose).
     public static var current: String {
         #if os(macOS)
-            Host.current().localizedName ?? "Mac"
+            // The name in Sharing settings, read locally (Host.current() can wait on DNS).
+            (SCDynamicStoreCopyComputerName(nil, nil) as String?) ?? "Mac"
         #else
             // Not ProcessInfo.hostName: it looks the name up on the network and can block
             // for many seconds.
