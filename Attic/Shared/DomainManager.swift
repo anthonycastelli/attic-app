@@ -1,0 +1,39 @@
+import AtticKit
+import FileProvider
+import Foundation
+
+/// Adds Attic to Finder (Locations) or the Files app, and nudges it when the server
+/// reports changes.
+final class DomainManager: Sendable {
+    var domain: NSFileProviderDomain {
+        NSFileProviderDomain(
+            identifier: NSFileProviderDomainIdentifier(AppGroup.domainIdentifier),
+            displayName: "Attic",
+        )
+    }
+
+    func isAdded() async -> Bool {
+        let domains = (try? await NSFileProviderManager.domains()) ?? []
+        return domains.contains { $0.identifier == self.domain.identifier }
+    }
+
+    func add() async throws {
+        try await NSFileProviderManager.add(self.domain)
+    }
+
+    func removeAll() async {
+        try? await NSFileProviderManager.removeAllDomains()
+    }
+
+    /// Tells the extension to fetch changes now.
+    func signalChanges() async {
+        guard let manager = NSFileProviderManager(for: self.domain) else { return }
+        try? await manager.signalEnumerator(for: .workingSet)
+    }
+
+    /// The folder Finder shows for Attic, for "Open Folder".
+    func rootURL() async -> URL? {
+        guard let manager = NSFileProviderManager(for: self.domain) else { return nil }
+        return try? await manager.getUserVisibleURL(for: .rootContainer)
+    }
+}
