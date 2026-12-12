@@ -1,0 +1,15 @@
+{
+  "originHash" : "d0e2e9e0a72404e99456ff07259cdb11d5db52ccf062c00dbe93742f86ed5c34",
+  "pins" : [
+    {
+      "identity" : "housekit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/anthonycastelli/housekit.git",
+      "state" : {
+        "branch" : "main",
+        "revision" : "ac69d1f897d63856127b114f27764179d6a77823"
+      }
+    }
+  ],
+  "version" : 3
+}
