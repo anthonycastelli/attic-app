@@ -40,6 +40,15 @@ xcodebuild -scheme Attic -destination 'platform=iOS Simulator,name=iPhone 17' \
   CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build
 ```
 
+## Sign in with Apple and Google
+
+The app has the Sign in with Apple capability (`com.apple.developer.applesignin` in
+`project.yml`), so the App ID needs it too; Xcode adds it when it signs with your team.
+The system's Apple sheet only works in a signed build with a provisioning profile, not in
+the ad-hoc Simulator build above. If you change the bundle ID, set `ATTIC_APPLE_APP_IDS`
+on the server to match. Google sign-in opens in a browser sheet and comes back on the
+`attic://auth` address. Server setup is in the Server repo's `docs/sign-in.md`.
+
 ## Try it against a dev server
 
 In the Server repo, run `swift run attic serve --dev`. Then in the app choose **Enter
