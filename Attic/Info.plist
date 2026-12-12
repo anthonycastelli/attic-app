@@ -37,12 +37,13 @@
 	<true/>
 	<key>NSBonjourServices</key>
 	<array>
+		<string>_attic._tcp</string>
 		<string>_https._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Attic uses the camera to scan the sign-in code from your server.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Attic connects straight to your server when you're at home.</string>
+	<string>Attic finds your server on this network and connects straight to it when you're at home.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

@@ -58,8 +58,9 @@ targets:
         LSApplicationCategoryType: public.app-category.productivity
         # A menu bar app on the Mac: no Dock icon unless a window is open.
         LSUIElement: true
-        NSLocalNetworkUsageDescription: Attic connects straight to your server when you're at home.
-        NSBonjourServices: [_https._tcp]
+        NSLocalNetworkUsageDescription: Attic finds your server on this network and connects straight to it when you're at home.
+        # _attic._tcp: what an Attic server announces, so the welcome screen finds it.
+        NSBonjourServices: [_attic._tcp, _https._tcp]
         CFBundleURLTypes:
           - CFBundleURLName: com.anthony.Attic
             CFBundleURLSchemes: [attic]
