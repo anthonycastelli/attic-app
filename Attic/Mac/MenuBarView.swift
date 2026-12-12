@@ -9,8 +9,10 @@ struct MenuBarIcon: View {
     let isSignedIn: Bool
 
     var body: some View {
-        Image(systemName: self.isSignedIn && self.route == .offline ? "shippingbox.and.arrow.backward" : "shippingbox")
-            .accessibilityLabel(Text("Attic"))
+        // The Attic mark as a template image, dimmed while the server can't be reached.
+        Image(.menuBarMark)
+            .opacity(self.isSignedIn && self.route == .offline ? 0.4 : 1)
+            .accessibilityLabel(Text(self.isSignedIn && self.route == .offline ? "Attic, offline" : "Attic"))
     }
 }
 
