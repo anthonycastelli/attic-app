@@ -297,10 +297,10 @@ public final class AtticClient: Sendable {
         try await self.call("PATCH", Endpoint.item(id), body: request)
     }
 
-    /// Moves an item to the trash. With a base version, the server refuses if the item
-    /// changed since, so a delete never discards an edit this device hasn't seen.
-    public func delete(_ id: UUID, baseMetadataVersion: Int64? = nil) async throws {
-        let query = baseMetadataVersion.map { [URLQueryItem(name: "baseVersion", value: String($0))] } ?? []
+    /// Moves an item to the trash. With the file's content version, the server refuses if
+    /// it changed since, so a delete never discards an edit this device hasn't seen.
+    public func delete(_ id: UUID, baseContentVersion: Int64? = nil) async throws {
+        let query = baseContentVersion.map { [URLQueryItem(name: "baseVersion", value: String($0))] } ?? []
         try await self.send("DELETE", Endpoint.item(id), query: query)
     }
 

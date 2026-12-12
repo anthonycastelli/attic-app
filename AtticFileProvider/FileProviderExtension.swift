@@ -4,9 +4,8 @@ import FileProvider
 
 /// Attic in Finder and the Files app.
 ///
-/// Files stay on the server until they're opened. This first version reads only: it
-/// lists folders, downloads content on demand and follows the change feed. Writing back
-/// comes with two-way sync.
+/// Files stay on the server until they're opened. Reading is here; creating, editing,
+/// moving and deleting are in `FileProviderExtension+Writing.swift`.
 final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension, @unchecked Sendable {
     let domain: NSFileProviderDomain
     let client: AtticClient?
@@ -77,6 +76,7 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension, 
                     // Changed between the two requests: describe what was downloaded.
                     dto = try await client.item(id)
                 }
+                ActivityLog.record(.downloaded, name: dto.name)
                 completionHandler(destination, FileProviderItem(dto, identifiers: self.identifiers), nil)
             } catch {
                 completionHandler(nil, nil, ProviderError.map(error))
@@ -88,42 +88,6 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension, 
         let folder = try NSFileProviderManager(for: self.domain)?.temporaryDirectoryURL()
             ?? FileManager.default.temporaryDirectory
         return folder.appending(path: UUID().uuidString)
-    }
-
-    func createItem(
-        basedOn _: NSFileProviderItem,
-        fields _: NSFileProviderItemFields,
-        contents _: URL?,
-        options _: NSFileProviderCreateItemOptions = [],
-        request _: NSFileProviderRequest,
-        completionHandler: @escaping (NSFileProviderItem?, NSFileProviderItemFields, Bool, (any Error)?) -> Void,
-    ) -> Progress {
-        completionHandler(nil, [], false, CocoaError(.featureUnsupported))
-        return Progress()
-    }
-
-    func modifyItem(
-        _: NSFileProviderItem,
-        baseVersion _: NSFileProviderItemVersion,
-        changedFields _: NSFileProviderItemFields,
-        contents _: URL?,
-        options _: NSFileProviderModifyItemOptions = [],
-        request _: NSFileProviderRequest,
-        completionHandler: @escaping (NSFileProviderItem?, NSFileProviderItemFields, Bool, (any Error)?) -> Void,
-    ) -> Progress {
-        completionHandler(nil, [], false, CocoaError(.featureUnsupported))
-        return Progress()
-    }
-
-    func deleteItem(
-        identifier _: NSFileProviderItemIdentifier,
-        baseVersion _: NSFileProviderItemVersion,
-        options _: NSFileProviderDeleteItemOptions = [],
-        request _: NSFileProviderRequest,
-        completionHandler: @escaping ((any Error)?) -> Void,
-    ) -> Progress {
-        completionHandler(CocoaError(.featureUnsupported))
-        return Progress()
     }
 
     func enumerator(for container: NSFileProviderItemIdentifier, request _: NSFileProviderRequest) throws -> any NSFileProviderEnumerator {
