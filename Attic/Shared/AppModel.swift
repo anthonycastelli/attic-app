@@ -19,10 +19,12 @@ final class AppModel {
     var lastError: String?
 
     let domains = DomainManager()
+    let sync: SyncStatus
     @ObservationIgnored private var listener: ChangeListener?
     @ObservationIgnored private var routeTask: Task<Void, Never>?
 
     init() {
+        self.sync = SyncStatus(domains: self.domains)
         if let client = AtticClient.restore() {
             self.client = client
             self.account = client.store.load()
