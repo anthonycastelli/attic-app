@@ -44,7 +44,10 @@ struct MenuBarView: View {
             } else {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Attic isn't set up yet.").font(.headline)
-                    Button("Set Up Attic…") {
+                    if let reason = self.model.signedOutReason {
+                        Text(reason).font(.callout).foregroundStyle(.secondary)
+                    }
+                    Button(self.model.signedOutReason == nil ? "Set Up Attic…" : "Sign In…") {
                         NSApp.activate()
                         self.openWindow(id: WindowID.welcome)
                     }
@@ -78,6 +81,15 @@ struct MenuBarView: View {
                     .help(self.model.route.label)
             }
             QuotaBar(user: account.user)
+            if self.model.differentServerHost != nil {
+                Button("Sign In Again…") {
+                    Task {
+                        await self.model.signInAgain()
+                        NSApp.activate()
+                        self.openWindow(id: WindowID.welcome)
+                    }
+                }
+            }
         }
         .padding(14)
     }
@@ -90,6 +102,7 @@ struct MenuBarView: View {
                 ? String(localized: "Uploading \(files) files · \(self.model.route.label)")
                 : String(localized: "Uploading · \(self.model.route.label)")
         }
+        if let host = self.model.differentServerHost { return String(localized: "A different server is answering at \(host)") }
         if self.model.route == .offline { return String(localized: "Can't reach your server") }
         return String(localized: "Up to date · \(self.model.route.label)")
     }

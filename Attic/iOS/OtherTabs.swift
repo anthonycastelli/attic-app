@@ -121,8 +121,15 @@ struct AccountTab: View {
                         LabeledContent("Signed in as", value: account.user.displayName)
                         QuotaBar(user: account.user)
                     }
+                    if let host = self.model.differentServerHost {
+                        Section {
+                            Button("Sign In Again") { Task { await self.model.signInAgain() } }
+                        } footer: {
+                            Text("A different Attic server is answering at \(host). If your server was reset or reinstalled, sign in again.")
+                        }
+                    }
                     Section {
-                        LabeledContent("Now", value: self.model.route.label)
+                        LabeledContent("Now", value: self.model.differentServerHost == nil ? self.model.route.label : String(localized: "Different server"))
                         LabeledContent("At home", value: account.lanURL?.host() ?? "—")
                         LabeledContent("Away from home", value: account.remoteURL?.host() ?? "Not set up")
                     } header: {

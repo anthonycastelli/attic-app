@@ -29,6 +29,13 @@ struct PhoneWelcomeView: View {
                     Text("Your family's files, on your own server.")
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
+                    if let reason = self.model.signedOutReason {
+                        Label(reason, systemImage: "person.crop.circle.badge.exclamationmark")
+                            .font(.callout)
+                            .padding(12)
+                            .background(.background.secondary, in: .rect(cornerRadius: 12))
+                            .padding(.top, 8)
+                    }
                 }
                 Spacer()
                 if !self.discovery.found.isEmpty {

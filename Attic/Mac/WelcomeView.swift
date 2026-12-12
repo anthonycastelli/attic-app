@@ -53,6 +53,7 @@ struct WelcomeView: View {
 
 /// "Welcome to Attic": servers on this network, or an address.
 struct ConnectView: View {
+    @Environment(AppModel.self) private var model
     @Bindable var signIn: SignInModel
     var onContinue: () -> Void
     @State private var discovery = ServerDiscovery()
@@ -72,6 +73,13 @@ struct ConnectView: View {
                     .font(.largeTitle.bold())
                 Text("Choose your server to keep your files in Finder and share them with a link.")
                     .foregroundStyle(.secondary)
+                if let reason = self.model.signedOutReason {
+                    Label(reason, systemImage: "person.crop.circle.badge.exclamationmark")
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(.background.secondary, in: .rect(cornerRadius: 8))
+                        .padding(.top, 6)
+                }
             }
 
             GroupBox {

@@ -29,6 +29,8 @@ final class FolderModel {
     var results: [ItemDTO]?
     var isLoading = false
     var error: String?
+    /// Whether the error is one only signing in again fixes.
+    var needsSignIn = false
     var uploads: [String: Double] = [:]
 
     init(folderID: UUID) {
@@ -49,8 +51,10 @@ final class FolderModel {
             } while cursor != nil
             self.items = all.sorted { ($0.kind == .folder ? 0 : 1, $0.name.lowercased()) < ($1.kind == .folder ? 0 : 1, $1.name.lowercased()) }
             self.error = nil
+            self.needsSignIn = false
         } catch {
             self.error = error.localizedDescription
+            self.needsSignIn = AtticClientError.needsSignIn(error)
         }
     }
 
@@ -191,8 +195,14 @@ struct FolderView: View {
                 }
             }
         }
-        .alert("Something went wrong", isPresented: Binding(get: { self.folder.error != nil }, set: { if !$0 { self.folder.error = nil } })) {
-            Button("OK", role: .cancel) {}
+        .alert(self.folder.needsSignIn ? "Sign In Again" : "Something went wrong",
+               isPresented: Binding(get: { self.folder.error != nil }, set: { if !$0 { self.folder.error = nil } })) {
+            if self.folder.needsSignIn {
+                Button("Sign In Again") { Task { await self.model.signInAgain() } }
+                Button("Not Now", role: .cancel) {}
+            } else {
+                Button("OK", role: .cancel) {}
+            }
         } message: {
             Text(self.folder.error ?? "")
         }
