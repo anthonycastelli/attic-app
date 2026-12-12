@@ -1,0 +1,112 @@
+name: Attic
+options:
+  bundleIdPrefix: com.anthony
+  developmentLanguage: en
+  createIntermediateGroups: true
+  deploymentTarget:
+    macOS: "26.0"
+    iOS: "26.0"
+configFiles:
+  Debug: Config/Attic.xcconfig
+  Release: Config/Attic.xcconfig
+packages:
+  AtticKit:
+    path: Packages/AtticKit
+  AtticAPI:
+    path: ../AtticAPI
+  HouseKit:
+    url: https://github.com/anthonycastelli/housekit.git
+    branch: main
+
+targets:
+  # One app for Mac and iPhone. On a Mac it lives in the menu bar and puts Attic in
+  # Finder; on an iPhone it's a file browser and puts Attic in the Files app.
+  Attic:
+    type: application
+    supportedDestinations: [macOS, iOS]
+    sources:
+      - path: Attic/Shared
+      - path: Attic/Mac
+        destinationFilters: [macOS]
+      - path: Attic/iOS
+        destinationFilters: [iOS]
+      - path: Attic/Resources
+    dependencies:
+      - package: AtticKit
+        product: AtticKit
+      - package: AtticKit
+        product: AtticUI
+      - package: AtticAPI
+      - package: HouseKit
+      - target: AtticFileProvider
+    entitlements:
+      path: Attic/Attic.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.application-groups: [$(ATTIC_APP_GROUP)]
+        keychain-access-groups: [$(AppIdentifierPrefix)com.anthony.Attic]
+    info:
+      path: Attic/Info.plist
+      properties:
+        CFBundleDisplayName: Attic
+        LSApplicationCategoryType: public.app-category.productivity
+        # A menu bar app on the Mac: no Dock icon unless a window is open.
+        LSUIElement: true
+        NSLocalNetworkUsageDescription: Attic connects straight to your server when you're at home.
+        NSBonjourServices: [_https._tcp]
+        CFBundleURLTypes:
+          - CFBundleURLName: com.anthony.Attic
+            CFBundleURLSchemes: [attic]
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.anthony.Attic
+        PRODUCT_NAME: Attic
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_HARDENED_RUNTIME: YES
+        INFOPLIST_KEY_LSUIElement[sdk=iphone*]: NO
+
+  # Attic in Finder (Locations) and in the Files app.
+  AtticFileProvider:
+    type: app-extension
+    supportedDestinations: [macOS, iOS]
+    sources:
+      - path: AtticFileProvider
+    dependencies:
+      - package: AtticKit
+        product: AtticKit
+      - package: AtticAPI
+    entitlements:
+      path: AtticFileProvider/AtticFileProvider.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.application-groups: [$(ATTIC_APP_GROUP)]
+        keychain-access-groups: [$(AppIdentifierPrefix)com.anthony.Attic]
+    info:
+      path: AtticFileProvider/Info.plist
+      properties:
+        CFBundleDisplayName: Attic
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.fileprovider-nonui
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).FileProviderExtension
+          NSExtensionFileProviderSupportsEnumeration: true
+          NSExtensionFileProviderDocumentGroup: $(ATTIC_APP_GROUP)
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.anthony.Attic.FileProvider
+        PRODUCT_NAME: AtticFileProvider
+        ENABLE_HARDENED_RUNTIME: YES
+        # The extension's work happens off the main actor.
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+
+schemes:
+  Attic:
+    build:
+      targets:
+        Attic: all
+    test:
+      targets:
+        - package: AtticKit/AtticKitTests
