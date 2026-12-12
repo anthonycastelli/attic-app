@@ -114,13 +114,16 @@ struct PrivateLinkView: View {
     }
 }
 
-/// "Share with…": add people to a folder, as editors or viewers.
+/// "Share with…": add people on this server to a folder, as editors or viewers.
 struct ShareWithView: View {
     let client: AtticClient
     let itemID: UUID
     let onDone: () -> Void
 
     @State private var info: SharingInfoDTO?
+    /// The server's other accounts; `nil` until loaded, or from a server without the list.
+    @State private var people: [PersonDTO]?
+    @State private var loaded = false
     @State private var username = ""
     @State private var role: SpaceRole = .editor
     @State private var error: String?
@@ -129,14 +132,21 @@ struct ShareWithView: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Share with…").font(.title2.bold())
             if let members = self.info?.members, !members.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 0) {
                     ForEach(members, id: \.userID) { member in
-                        HStack {
-                            Text(member.displayName)
-                            Text(member.isOwner ? "Owner" : member.role == .editor ? "Editor" : "Viewer")
-                                .foregroundStyle(.secondary)
+                        HStack(spacing: 10) {
+                            Text(Self.initials(member.displayName))
+                                .font(.caption.bold())
+                                .frame(width: 28, height: 28)
+                                .background(.tint.opacity(0.18), in: .circle)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(member.displayName)
+                                Text("@\(member.username)").font(.caption).foregroundStyle(.secondary)
+                            }
                             Spacer()
-                            if !member.isOwner, let space = self.info?.spaceID {
+                            Text(member.isOwner ? "Owner" : member.role == .editor ? "Can edit" : "Can view")
+                                .foregroundStyle(.secondary)
+                            if !member.isOwner, self.canInvite, let space = self.info?.spaceID {
                                 Button("Remove") {
                                     Task {
                                         try? await self.client.removeMember(member.userID, from: space)
@@ -145,19 +155,53 @@ struct ShareWithView: View {
                                 }
                             }
                         }
+                        .padding(.vertical, 6)
+                        Divider()
                     }
                 }
             }
-            HStack {
-                TextField("Username", text: self.$username)
-                Picker("Role", selection: self.$role) {
-                    Text("Editor").tag(SpaceRole.editor)
-                    Text("Viewer").tag(SpaceRole.viewer)
+            if !self.loaded {
+                ProgressView().frame(maxWidth: .infinity)
+            } else if !self.canInvite {
+                Text("This folder is inside a shared folder, so it's shared with the same people. Open the shared folder to change who has it.")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if let people {
+                if people.isEmpty {
+                    Text("No one else has an account on this server yet. An admin can invite people in Admin › People.")
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if self.available.isEmpty {
+                    Text("Everyone on this server already has this folder.").foregroundStyle(.secondary)
+                } else {
+                    HStack {
+                        Picker("Person", selection: self.chosen) {
+                            ForEach(self.available) { person in
+                                Text("\(person.displayName) (@\(person.username))").tag(person.username)
+                            }
+                        }
+                        .labelsHidden()
+                        Picker("Access", selection: self.$role) {
+                            Text("Can edit").tag(SpaceRole.editor)
+                            Text("Can view").tag(SpaceRole.viewer)
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+                    }
                 }
-                .labelsHidden()
-                .fixedSize()
+            } else {
+                // A server from before the list: type the username.
+                HStack {
+                    TextField("Username", text: self.$username)
+                    Picker("Role", selection: self.$role) {
+                        Text("Can edit").tag(SpaceRole.editor)
+                        Text("Can view").tag(SpaceRole.viewer)
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                }
             }
-            Text("They'll see the folder at the top of their Attic. Editors can change files; viewers can only open them.")
+            Text("People you add see the folder at the top of their Attic. Editors can change files; viewers can only open them.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -165,22 +209,51 @@ struct ShareWithView: View {
             HStack {
                 Spacer()
                 Button("Done", action: self.onDone)
-                Button("Share") { self.share() }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(self.username.isEmpty)
+                if self.canInvite {
+                    Button("Add") { self.share() }
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(self.chosen.wrappedValue.isEmpty)
+                }
             }
         }
         .task { await self.load() }
     }
 
+    static func initials(_ name: String) -> String {
+        name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased()
+    }
+
+    private var canInvite: Bool { self.info?.canInvite != false }
+
+    /// People who don't have the folder yet.
+    private var available: [PersonDTO] {
+        let members = Set((self.info?.members ?? []).map(\.userID))
+        return (self.people ?? []).filter { !members.contains($0.id) }
+    }
+
+    /// The picked person, the first one who can still be added, or what was typed.
+    private var chosen: Binding<String> {
+        Binding(
+            get: {
+                guard self.people != nil else { return self.username }
+                return self.available.contains { $0.username == self.username } ? self.username : self.available.first?.username ?? ""
+            },
+            set: { self.username = $0 },
+        )
+    }
+
     private func load() async {
         self.info = try? await self.client.sharing(of: self.itemID)
+        if self.people == nil { self.people = try? await self.client.people() }
+        self.loaded = true
     }
 
     private func share() {
+        let username = self.chosen.wrappedValue
+        guard !username.isEmpty else { return }
         Task {
             do {
-                self.info = try await self.client.share(self.itemID, with: self.username, role: self.role)
+                self.info = try await self.client.share(self.itemID, with: username, role: self.role)
                 self.username = ""
                 self.error = nil
             } catch {

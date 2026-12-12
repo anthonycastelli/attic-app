@@ -38,6 +38,11 @@ public extension AtticClient {
         try await self.call("POST", Endpoint.shareFolder(id), body: ShareFolderRequest(username: username, role: role))
     }
 
+    /// Everyone a folder can be shared with: the server's other accounts, by name.
+    func people() async throws -> [PersonDTO] {
+        try await self.get([PersonDTO].self, Endpoint.people)
+    }
+
     func removeMember(_ userID: UUID, from spaceID: UUID) async throws {
         try await self.send("DELETE", Endpoint.spaceMember(spaceID, userID))
     }
