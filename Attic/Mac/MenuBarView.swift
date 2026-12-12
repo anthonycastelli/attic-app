@@ -2,7 +2,8 @@ import AtticKit
 import AtticUI
 import SwiftUI
 
-/// The menu bar icon: a box, crossed out when the server can't be reached.
+/// The menu bar icon: a box, with an arrow while transferring and crossed out when the
+/// server can't be reached.
 struct MenuBarIcon: View {
     let route: Route
     let isSignedIn: Bool
@@ -13,46 +14,135 @@ struct MenuBarIcon: View {
     }
 }
 
-/// The menu bar window: which server, how it's connected, and quick actions.
+/// The menu bar window from the mockup: the server and connection, transfers in
+/// progress, recent activity, and Open Folder, Pause Sync and Settings.
 struct MenuBarView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 0) {
             if let account = self.model.account, self.model.phase == .signedIn {
+                self.header(account)
+                if let upload = self.model.sync.uploading {
+                    Divider()
+                    TransferSection(title: "Uploading", progress: upload)
+                }
+                if let download = self.model.sync.downloading {
+                    Divider()
+                    TransferSection(title: "Downloading", progress: download)
+                }
+                if !self.model.sync.activity.isEmpty {
+                    Divider()
+                    self.recentActivity
+                }
+                Divider()
+                self.actions
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Attic isn't set up yet.").font(.headline)
+                    Button("Set Up Attic…") {
+                        NSApp.activate()
+                        self.openWindow(id: WindowID.welcome)
+                    }
+                    Divider()
+                    Button("Quit Attic") { NSApp.terminate(nil) }
+                        .buttonStyle(.borderless)
+                }
+                .padding(14)
+            }
+        }
+        .frame(width: 320)
+        .task {
+            self.model.sync.startUpdating()
+            await self.model.refreshAccount()
+        }
+        .onDisappear { self.model.sync.stopUpdating() }
+    }
+
+    private func header(_ account: ServerAccount) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(account.serverName).font(.headline)
-                    Text(self.model.route.label)
+                    Text(self.statusLine)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                QuotaBar(user: account.user)
-                Divider()
-                HStack {
-                    Button("Open Folder", systemImage: "folder") { self.openFolder() }
-                    Spacer()
-                    Button("Settings…", systemImage: "gearshape") {
-                        NSApp.activate()
-                        self.openSettings()
-                    }
-                }
-                .buttonStyle(.borderless)
-            } else {
-                Text("Attic isn't set up yet.").font(.headline)
-                Button("Set Up Attic…") {
-                    NSApp.activate()
-                    self.openWindow(id: WindowID.welcome)
-                }
+                Spacer()
+                Image(systemName: self.model.route.isHome ? "house.fill" : self.model.route == .offline ? "wifi.slash" : "globe")
+                    .foregroundStyle(.secondary)
+                    .help(self.model.route.label)
             }
-            Divider()
-            Button("Quit Attic") { NSApp.terminate(nil) }
-                .buttonStyle(.borderless)
+            QuotaBar(user: account.user)
         }
         .padding(14)
-        .frame(width: 300)
-        .task { await self.model.refreshAccount() }
+    }
+
+    private var statusLine: String {
+        if self.model.sync.isPaused { return String(localized: "Paused") }
+        if let upload = self.model.sync.uploading {
+            let files = upload.fileTotalCount ?? 0
+            return files > 0
+                ? String(localized: "Uploading \(files) files · \(self.model.route.label)")
+                : String(localized: "Uploading · \(self.model.route.label)")
+        }
+        if self.model.route == .offline { return String(localized: "Can't reach your server") }
+        return String(localized: "Up to date · \(self.model.route.label)")
+    }
+
+    private var recentActivity: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Recent Activity")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            ForEach(self.model.sync.activity) { entry in
+                HStack(spacing: 8) {
+                    Image(systemName: entry.kind.symbol)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 16)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(entry.name).lineLimit(1).truncationMode(.middle)
+                        Text("\(entry.kind.label) · \(entry.at, format: .relative(presentation: .named))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .padding(14)
+    }
+
+    private var actions: some View {
+        HStack {
+            Button("Open Folder", systemImage: "folder") { self.openFolder() }
+            Spacer()
+            Button(self.model.sync.isPaused ? "Resume Sync" : "Pause Sync",
+                   systemImage: self.model.sync.isPaused ? "play.circle" : "pause.circle")
+            {
+                Task { await self.model.sync.setPaused(!self.model.sync.isPaused) }
+            }
+            Spacer()
+            Menu {
+                Button("Settings…") {
+                    NSApp.activate()
+                    self.openSettings()
+                }
+                .keyboardShortcut(",")
+                Divider()
+                Button("Quit Attic") { NSApp.terminate(nil) }
+                    .keyboardShortcut("q")
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+        }
+        .buttonStyle(.borderless)
+        .labelStyle(.iconOnly)
+        .padding(14)
     }
 
     private func openFolder() {
@@ -60,6 +150,51 @@ struct MenuBarView: View {
             if let url = await self.model.domains.rootURL() {
                 NSWorkspace.shared.open(url)
             }
+        }
+    }
+}
+
+/// "Uploading 3 files — 301 of 712 MB · About 1 min left".
+struct TransferSection: View {
+    let title: LocalizedStringResource
+    let progress: Progress
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(self.title).font(.caption.weight(.semibold))
+                Spacer()
+                if let remaining = self.progress.estimatedTimeRemaining {
+                    Text(Duration.seconds(remaining), format: .units(allowed: [.hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 1))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            ProgressView(value: self.progress.fractionCompleted)
+            Text("\(self.progress.completedUnitCount.formattedFileSize) of \(self.progress.totalUnitCount.formattedFileSize)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(14)
+    }
+}
+
+extension ActivityLog.Kind {
+    var symbol: String {
+        switch self {
+        case .uploaded: "arrow.up.circle"
+        case .downloaded: "arrow.down.circle"
+        case .conflict: "exclamationmark.triangle"
+        case .linkCopied: "link"
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .uploaded: String(localized: "Uploaded")
+        case .downloaded: String(localized: "Downloaded")
+        case .conflict: String(localized: "Kept both versions")
+        case .linkCopied: String(localized: "Link copied")
         }
     }
 }
