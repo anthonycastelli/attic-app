@@ -11,6 +11,8 @@ struct AdminSettings: View {
     @State private var storage: StorageReport?
     @State private var inviting = false
     @State private var invite: AdminCreatedUser?
+    @State private var settingPassword: UserDTO?
+    @State private var notice: String?
     @State private var error: String?
 
     var body: some View {
@@ -20,7 +22,7 @@ struct AdminSettings: View {
                 LabeledContent("Free on disk", value: storage.volumeFreeBytes.formattedFileSize)
             }
         }
-        Section("People") {
+        Section {
             ForEach(self.users) { user in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
@@ -35,8 +37,56 @@ struct AdminSettings: View {
                     }
                     if user.status != .invited { QuotaBar(user: user) }
                 }
+                .contextMenu {
+                    if self.canSetPassword(of: user) {
+                        Button("Set Password…") { self.settingPassword = user }
+                    }
+                }
+                #if os(iOS)
+                .swipeActions {
+                    if self.canSetPassword(of: user) {
+                        Button("Set Password") { self.settingPassword = user }.tint(.accentColor)
+                    }
+                }
+                #endif
             }
+            // Sheets and loading hang off this row: a Section inside the caller's Form can't present.
             Button("Invite Person…") { self.inviting = true }
+                .task { await self.load() }
+                .sheet(item: self.$settingPassword) { user in
+                    SetPasswordSheet(user: user) { password, signOut in
+                        do {
+                            try await self.model.client?.adminSetPassword(of: user.id, to: password, signOutDevices: signOut)
+                            self.notice = String(localized: "\(user.displayName)'s password is set. Let them know the new one.")
+                            await self.load()
+                            return nil
+                        } catch {
+                            return error.localizedDescription
+                        }
+                    }
+                }
+                .sheet(isPresented: self.$inviting) {
+                    InviteSheet { request in
+                        do {
+                            self.invite = try await self.model.client?.adminCreateUser(request)
+                            await self.load()
+                            return nil
+                        } catch {
+                            return error.localizedDescription
+                        }
+                    }
+                }
+        } header: {
+            Text("People")
+        } footer: {
+            #if os(iOS)
+            Text("Swipe left on someone to set a new password for them.")
+            #else
+            Text("Control-click someone to set a new password for them.")
+            #endif
+        }
+        if let notice {
+            Text(notice).foregroundStyle(.secondary)
         }
         if let invite {
             Section("Invitation for \(invite.user.displayName)") {
@@ -55,19 +105,12 @@ struct AdminSettings: View {
             Text("Quotas, links, health and the server's settings are in the console on the web.")
         }
         if let error { Text(error).foregroundStyle(.red) }
-        EmptyView()
-            .task { await self.load() }
-            .sheet(isPresented: self.$inviting) {
-                InviteSheet { request in
-                    do {
-                        self.invite = try await self.model.client?.adminCreateUser(request)
-                        await self.load()
-                        return nil
-                    } catch {
-                        return error.localizedDescription
-                    }
-                }
-            }
+    }
+
+    /// Admins can set members' passwords; the owner can set anyone's but their own.
+    private func canSetPassword(of user: UserDTO) -> Bool {
+        guard let me = self.model.account?.user, me.id != user.id else { return false }
+        return user.role == .member || me.role == .owner
     }
 
     private func load() async {
@@ -124,5 +167,58 @@ struct InviteSheet: View {
             }
         }
         .frame(minWidth: 360, minHeight: 280)
+    }
+}
+
+/// "Set Password": a new password for someone who forgot theirs. There's no email reset.
+struct SetPasswordSheet: View {
+    let user: UserDTO
+    let onSet: (String, Bool) async -> String?
+    @Environment(\.dismiss) private var dismiss
+    @State private var password = ""
+    @State private var confirm = ""
+    @State private var signOutDevices = true
+    @State private var error: String?
+    @State private var isWorking = false
+
+    private var canSet: Bool { self.password.count >= 10 && self.password == self.confirm && !self.isWorking }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    SecureField("New password", text: self.$password)
+                        .textContentType(.newPassword)
+                    SecureField("Confirm password", text: self.$confirm)
+                        .textContentType(.newPassword)
+                } footer: {
+                    Text(!self.confirm.isEmpty && self.password != self.confirm
+                        ? "The two passwords don't match."
+                        : "At least 10 characters. Tell \(self.user.displayName) what it is; they can change it later.")
+                }
+                Section {
+                    Toggle("Sign out their devices", isOn: self.$signOutDevices)
+                } footer: {
+                    Text("Leave this on if someone else might know the old password. Two-factor and connected Google or Apple accounts don't change.")
+                }
+                if let error { Text(error).foregroundStyle(.red) }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Set Password for \(self.user.displayName)")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { self.dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Set Password") {
+                        Task {
+                            self.isWorking = true
+                            defer { self.isWorking = false }
+                            if let error = await self.onSet(self.password, self.signOutDevices) { self.error = error } else { self.dismiss() }
+                        }
+                    }
+                    .disabled(!self.canSet)
+                }
+            }
+        }
+        .frame(minWidth: 380, minHeight: 320)
     }
 }
