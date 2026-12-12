@@ -1,0 +1,169 @@
+import AtticAPI
+import Foundation
+import Network
+
+/// Which address the device is using right now.
+public enum Route: Sendable, Hashable {
+    /// On the home network, straight to the NAS.
+    case home(URL)
+    /// Away, through the public address.
+    case away(URL)
+    /// Neither answered.
+    case offline
+
+    public var baseURL: URL? {
+        switch self {
+        case let .home(url), let .away(url): url
+        case .offline: nil
+        }
+    }
+
+    public var isHome: Bool {
+        if case .home = self { true } else { false }
+    }
+}
+
+/// Picks the home or the public address and switches as the network changes.
+///
+/// The home address is tried first. It counts only if the server there reports the same
+/// server ID, so a different Attic on a friend's network is never mistaken for this one.
+/// A network change (Wi-Fi to cellular, joining another network) drops the choice and the
+/// next request makes it again.
+public actor Connection {
+    public private(set) var account: ServerAccount
+    nonisolated let session: URLSession
+    nonisolated let trust: TrustDelegate
+    private var route: Route?
+    private var routeCheckedAt: Date = .distantPast
+    private var probing: Task<Route, Never>?
+    private var monitor: NWPathMonitor?
+    private var continuations: [UUID: AsyncStream<Route>.Continuation] = [:]
+
+    /// How long a working route is kept before it's checked again in the background.
+    static let routeLifetime: TimeInterval = 300
+
+    public init(account: ServerAccount) {
+        self.account = account
+        let trust = TrustDelegate()
+        self.trust = trust
+        let configuration = URLSessionConfiguration.default
+        configuration.timeoutIntervalForRequest = 30
+        configuration.waitsForConnectivity = false
+        configuration.httpAdditionalHeaders = ["User-Agent": "Attic/\(Self.appVersion) (\(Self.platform.rawValue))"]
+        self.session = URLSession(configuration: configuration, delegate: trust, delegateQueue: nil)
+        Self.applyTrust(for: account, to: trust)
+    }
+
+    static func applyTrust(for account: ServerAccount, to trust: TrustDelegate) {
+        if let host = account.lanURL?.host() {
+            trust.setPolicy(account.certificatePin.map { .pinned($0) } ?? .system, for: host)
+        }
+    }
+
+    public static var platform: DevicePlatform {
+        #if os(macOS)
+            .macOS
+        #else
+            .iOS
+        #endif
+    }
+
+    static var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+    }
+
+    public func update(_ account: ServerAccount) {
+        let addressesChanged = account.lanURL != self.account.lanURL || account.remoteURL != self.account.remoteURL
+        self.account = account
+        Self.applyTrust(for: account, to: self.trust)
+        if addressesChanged { self.invalidate() }
+    }
+
+    /// Starts watching the network; call once from the app. Extensions skip it and just
+    /// re-probe when a request fails.
+    public func startMonitoring() {
+        guard self.monitor == nil else { return }
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { [weak self] _ in
+            Task { await self?.networkChanged() }
+        }
+        monitor.start(queue: DispatchQueue(label: "attic.path-monitor"))
+        self.monitor = monitor
+    }
+
+    private func networkChanged() async {
+        self.invalidate()
+        _ = await self.currentRoute()
+    }
+
+    /// Forgets the current choice, after a network change or a failed request.
+    public func invalidate() {
+        self.route = nil
+        self.routeCheckedAt = .distantPast
+    }
+
+    public func routes() -> AsyncStream<Route> {
+        let id = UUID()
+        let (stream, continuation) = AsyncStream<Route>.makeStream()
+        self.continuations[id] = continuation
+        if let route = self.route { continuation.yield(route) }
+        continuation.onTermination = { [weak self] _ in
+            Task { await self?.removeContinuation(id) }
+        }
+        return stream
+    }
+
+    private func removeContinuation(_ id: UUID) {
+        self.continuations[id] = nil
+    }
+
+    /// The route to use now, probing if there isn't a fresh one.
+    public func currentRoute() async -> Route {
+        if let route = self.route, route != .offline, Date().timeIntervalSince(self.routeCheckedAt) < Self.routeLifetime {
+            return route
+        }
+        if let probing { return await probing.value }
+        let account = self.account
+        let session = self.session
+        let task = Task { await Self.probe(account: account, session: session) }
+        self.probing = task
+        let route = await task.value
+        self.probing = nil
+        self.set(route)
+        return route
+    }
+
+    private func set(_ route: Route) {
+        let changed = route != self.route
+        self.route = route
+        self.routeCheckedAt = Date()
+        if changed {
+            for continuation in self.continuations.values { continuation.yield(route) }
+        }
+    }
+
+    public func baseURL() async throws -> URL {
+        guard let url = await self.currentRoute().baseURL else { throw AtticClientError.offline }
+        return url
+    }
+
+    static func probe(account: ServerAccount, session: URLSession) async -> Route {
+        if let lan = account.lanURL, await self.answers(lan, serverID: account.serverID, session: session, timeout: 2) {
+            return .home(lan)
+        }
+        if let remote = account.remoteURL, await self.answers(remote, serverID: account.serverID, session: session, timeout: 10) {
+            return .away(remote)
+        }
+        return .offline
+    }
+
+    static func answers(_ base: URL, serverID: UUID, session: URLSession, timeout: TimeInterval) async -> Bool {
+        var request = URLRequest(url: base.appending(path: Endpoint.serverInfo))
+        request.timeoutInterval = timeout
+        guard let (data, response) = try? await session.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let info = try? AtticJSON.makeDecoder().decode(ServerInfo.self, from: data)
+        else { return false }
+        return info.serverID == serverID
+    }
+}
