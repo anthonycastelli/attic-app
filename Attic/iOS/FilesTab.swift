@@ -4,7 +4,8 @@ import QuickLook
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The Files tab: search, recent files, and the person's Attic as a folder list.
+/// The Files tab: recent files, and the person's Attic as a folder list. Search has its
+/// own tab, the separate button at the end of the tab bar.
 struct FilesTab: View {
     @Environment(AppModel.self) private var model
 
@@ -20,7 +21,8 @@ struct FilesTab: View {
     }
 }
 
-/// One folder's contents, with search, Quick Look, uploads and the item menu.
+/// One folder's contents, with Quick Look, uploads and the item menu. The Search tab uses
+/// it too, searching the whole Attic, so results open and share the same way.
 @MainActor
 @Observable
 final class FolderModel {
@@ -58,12 +60,23 @@ final class FolderModel {
         }
     }
 
+    var isSearching = false
+
     func search(_ text: String, _ client: AtticClient?) async {
+        let text = text.trimmingCharacters(in: .whitespaces)
         guard let client, text.count >= 2 else {
             self.results = nil
             return
         }
-        self.results = try? await client.search(text)
+        self.isSearching = true
+        defer { self.isSearching = false }
+        do {
+            self.results = try await client.search(text)
+        } catch is CancellationError {
+        } catch {
+            self.error = error.localizedDescription
+            self.needsSignIn = AtticClientError.needsSignIn(error)
+        }
     }
 
     func upload(_ urls: [URL], _ client: AtticClient?) async {
@@ -98,6 +111,8 @@ struct FolderView: View {
     let folderID: UUID
     let title: String
     var showsRecents = false
+    /// The Search tab: results for the whole Attic instead of this folder's contents.
+    var isSearch = false
 
     @State private var folder: FolderModel
     @State private var query = ""
@@ -109,49 +124,75 @@ struct FolderView: View {
     @State private var importing = false
     @State private var downloading: UUID?
 
-    init(folderID: UUID, title: String, showsRecents: Bool = false) {
+    init(folderID: UUID, title: String, showsRecents: Bool = false, isSearch: Bool = false) {
         self.folderID = folderID
         self.title = title
         self.showsRecents = showsRecents
+        self.isSearch = isSearch
         self._folder = State(initialValue: FolderModel(folderID: folderID))
     }
 
     var body: some View {
+        self.sheets(Group {
+            if self.isSearch {
+                self.searchList
+            } else {
+                self.folderList
+            }
+        })
+    }
+
+    private var searchList: some View {
         List {
             if let results = self.folder.results {
-                Section("Results") {
-                    if results.isEmpty { Text("Nothing matches.").foregroundStyle(.secondary) }
-                    ForEach(results) { self.row($0) }
-                }
-            } else {
-                if self.showsRecents { RecentsSection(open: self.open) }
-                if !self.folder.uploads.isEmpty {
-                    Section("Uploading") {
-                        ForEach(self.folder.uploads.sorted { $0.key < $1.key }, id: \.key) { name, fraction in
-                            VStack(alignment: .leading) {
-                                Text(name)
-                                ProgressView(value: fraction)
-                                Text("Uploading · \(Int(fraction * 100))%").font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-                Section(self.showsRecents ? String(localized: "My Attic") : "") {
-                    ForEach(self.folder.items) { self.row($0) }
-                }
+                ForEach(results) { self.row($0) }
             }
         }
         .overlay {
-            if self.folder.items.isEmpty, !self.folder.isLoading, self.folder.results == nil, self.folder.uploads.isEmpty {
+            if self.folder.results == nil {
+                if self.folder.isSearching {
+                    ProgressView()
+                } else {
+                    ContentUnavailableView("Search Your Attic", systemImage: "magnifyingglass",
+                                           description: Text("Find files and folders by name, anywhere in your Attic."))
+                }
+            } else if self.folder.results?.isEmpty == true, !self.folder.isSearching {
+                ContentUnavailableView.search(text: self.query)
+            }
+        }
+        .navigationTitle(self.title)
+        .searchable(text: self.$query, prompt: "Files and folders")
+        .task(id: self.query) {
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            await self.folder.search(self.query, self.model.client)
+        }
+    }
+
+    private var folderList: some View {
+        List {
+            if self.showsRecents { RecentsSection(open: self.open) }
+            if !self.folder.uploads.isEmpty {
+                Section("Uploading") {
+                    ForEach(self.folder.uploads.sorted { $0.key < $1.key }, id: \.key) { name, fraction in
+                        VStack(alignment: .leading) {
+                            Text(name)
+                            ProgressView(value: fraction)
+                            Text("Uploading · \(Int(fraction * 100))%").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            Section(self.showsRecents ? String(localized: "My Attic") : "") {
+                ForEach(self.folder.items) { self.row($0) }
+            }
+        }
+        .overlay {
+            if self.folder.items.isEmpty, !self.folder.isLoading, self.folder.uploads.isEmpty {
                 ContentUnavailableView("Empty Folder", systemImage: "folder", description: Text("Add files with the + button."))
             }
         }
         .navigationTitle(self.title)
-        .searchable(text: self.$query, prompt: "Search")
-        .task(id: self.query) {
-            try? await Task.sleep(for: .milliseconds(300))
-            await self.folder.search(self.query, self.model.client)
-        }
         .refreshable { await self.folder.load(self.model.client) }
         .task { await self.folder.load(self.model.client) }
         .toolbar {
@@ -170,10 +211,6 @@ struct FolderView: View {
         .fileImporter(isPresented: self.$importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             if case let .success(urls) = result { Task { await self.folder.upload(urls, self.model.client) } }
         }
-        .quickLookPreview(self.$preview)
-        .sheet(item: self.$sharing) { item in
-            ShareLinkSheet(item: item)
-        }
         .alert("New Folder", isPresented: self.$creatingFolder) {
             TextField("Name", text: self.$newName)
             Button("Cancel", role: .cancel) {}
@@ -184,6 +221,15 @@ struct FolderView: View {
                 }
             }
         }
+    }
+
+    /// Quick Look, Share, Rename and errors: the same for a folder and for search results.
+    private func sheets(_ content: some View) -> some View {
+        content
+            .quickLookPreview(self.$preview)
+        .sheet(item: self.$sharing) { item in
+            ShareLinkSheet(item: item)
+        }
         .alert("Rename", isPresented: Binding(get: { self.renaming != nil }, set: { if !$0 { self.renaming = nil } })) {
             TextField("Name", text: self.$newName)
             Button("Cancel", role: .cancel) {}
@@ -191,7 +237,7 @@ struct FolderView: View {
                 guard let item = self.renaming else { return }
                 Task {
                     _ = try? await self.model.client?.update(item.id, UpdateItemRequest(name: self.newName, baseMetadataVersion: item.metadataVersion))
-                    await self.folder.load(self.model.client)
+                    await self.refresh()
                 }
             }
         }
@@ -287,6 +333,15 @@ struct FolderView: View {
             } catch {
                 self.folder.error = error.localizedDescription
             }
+            await self.refresh()
+        }
+    }
+
+    /// Reloads what's on screen: the folder, or the search results.
+    private func refresh() async {
+        if self.isSearch {
+            await self.folder.search(self.query, self.model.client)
+        } else {
             await self.folder.load(self.model.client)
         }
     }
