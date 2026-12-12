@@ -71,6 +71,12 @@ final class FileProviderItem: NSObject, NSFileProviderItem {
         )
     }
 
+    /// "Always keep downloaded" is set on the top folder and inherited by everything in it.
+    var contentPolicy: NSFileProviderContentPolicy {
+        guard self.dto.parentID == nil || self.dto.id == self.identifiers.rootID else { return .inherited }
+        return AppGroup.defaults.bool(forKey: "keepDownloaded") ? .downloadEagerlyAndKeepDownloaded : .downloadLazily
+    }
+
     /// Read by the Finder badges and the right-click menu.
     var userInfo: [AnyHashable: Any]? {
         ["isShared": self.dto.isShared, "hasLink": self.dto.hasActiveLink, "spaceID": self.dto.spaceID.uuidString]

@@ -6,10 +6,14 @@ import Foundation
 /// reports changes.
 final class DomainManager: Sendable {
     var domain: NSFileProviderDomain {
-        NSFileProviderDomain(
+        let domain = NSFileProviderDomain(
             identifier: NSFileProviderDomainIdentifier(AppGroup.domainIdentifier),
             displayName: "Attic",
         )
+        // Finder's Trash holds what's deleted here; the server keeps its own copy in
+        // Attic's trash for 30 days.
+        domain.supportsSyncingTrash = false
+        return domain
     }
 
     func isAdded() async -> Bool {
