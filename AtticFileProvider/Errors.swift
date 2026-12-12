@@ -10,7 +10,7 @@ enum ProviderError {
         if error is URLError { return NSFileProviderError(.serverUnreachable) }
         guard let error = error as? AtticClientError else { return error }
         switch error {
-        case .notSignedIn: return NSFileProviderError(.notAuthenticated)
+        case .notSignedIn, .differentServer: return NSFileProviderError(.notAuthenticated)
         case .offline: return NSFileProviderError(.serverUnreachable)
         case .invalidResponse: return NSFileProviderError(.serverUnreachable)
         case let .api(code, reason, _, _):

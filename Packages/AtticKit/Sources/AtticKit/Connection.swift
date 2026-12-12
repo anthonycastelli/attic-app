@@ -35,7 +35,10 @@ public actor Connection {
     nonisolated let trust: TrustDelegate
     private var route: Route?
     private var routeCheckedAt: Date = .distantPast
-    private var probing: Task<Route, Never>?
+    private var probing: Task<Probe, Never>?
+    /// The host of an address that last answered as a different server, if neither address
+    /// answered as this one.
+    public private(set) var differentServerHost: String?
     private var monitor: NWPathMonitor?
     private var continuations: [UUID: AsyncStream<Route>.Continuation] = [:]
 
@@ -122,15 +125,16 @@ public actor Connection {
         if let route = self.route, route != .offline, Date().timeIntervalSince(self.routeCheckedAt) < Self.routeLifetime {
             return route
         }
-        if let probing { return await probing.value }
+        if let probing { return await probing.value.route }
         let account = self.account
         let session = self.session
         let task = Task { await Self.probe(account: account, session: session) }
         self.probing = task
-        let route = await task.value
+        let probe = await task.value
         self.probing = nil
-        self.set(route)
-        return route
+        self.differentServerHost = probe.route == .offline ? probe.differentServerHost : nil
+        self.set(probe.route)
+        return probe.route
     }
 
     private func set(_ route: Route) {
@@ -143,27 +147,50 @@ public actor Connection {
     }
 
     public func baseURL() async throws -> URL {
-        guard let url = await self.currentRoute().baseURL else { throw AtticClientError.offline }
+        guard let url = await self.currentRoute().baseURL else {
+            if let host = self.differentServerHost { throw AtticClientError.differentServer(host: host) }
+            throw AtticClientError.offline
+        }
         return url
     }
 
-    static func probe(account: ServerAccount, session: URLSession) async -> Route {
-        if let lan = account.lanURL, await self.answers(lan, serverID: account.serverID, session: session, timeout: 2) {
-            return .home(lan)
-        }
-        if let remote = account.remoteURL, await self.answers(remote, serverID: account.serverID, session: session, timeout: 10) {
-            return .away(remote)
-        }
-        return .offline
+    struct Probe: Sendable {
+        var route: Route
+        var differentServerHost: String?
     }
 
-    static func answers(_ base: URL, serverID: UUID, session: URLSession, timeout: TimeInterval) async -> Bool {
+    enum Answer: Equatable {
+        case thisServer
+        case differentServer
+        case none
+    }
+
+    static func probe(account: ServerAccount, session: URLSession) async -> Probe {
+        var different: String?
+        if let lan = account.lanURL {
+            switch await self.answer(lan, serverID: account.serverID, session: session, timeout: 2) {
+            case .thisServer: return Probe(route: .home(lan))
+            case .differentServer: different = lan.host()
+            case .none: break
+            }
+        }
+        if let remote = account.remoteURL {
+            switch await self.answer(remote, serverID: account.serverID, session: session, timeout: 10) {
+            case .thisServer: return Probe(route: .away(remote))
+            case .differentServer: different = remote.host()
+            case .none: break
+            }
+        }
+        return Probe(route: .offline, differentServerHost: different)
+    }
+
+    static func answer(_ base: URL, serverID: UUID, session: URLSession, timeout: TimeInterval) async -> Answer {
         var request = URLRequest(url: base.appending(path: Endpoint.serverInfo))
         request.timeoutInterval = timeout
         guard let (data, response) = try? await session.data(for: request),
               (response as? HTTPURLResponse)?.statusCode == 200,
               let info = try? AtticJSON.makeDecoder().decode(ServerInfo.self, from: data)
-        else { return false }
-        return info.serverID == serverID
+        else { return .none }
+        return info.serverID == serverID ? .thisServer : .differentServer
     }
 }

@@ -63,4 +63,13 @@ struct AtticKitTests {
         #expect(!Route.away(URL(string: "https://attic.example.com")!).isHome)
         #expect(Route.offline.baseURL == nil)
     }
+
+    @Test func onlySessionErrorsNeedSigningInAgain() {
+        #expect(AtticClientError.notSignedIn.needsSignIn)
+        #expect(AtticClientError.differentServer(host: "127.0.0.1").needsSignIn)
+        #expect(!AtticClientError.offline.needsSignIn)
+        #expect(!AtticClientError.invalidResponse(status: 500).needsSignIn)
+        #expect(!AtticClientError.needsSignIn(URLError(.timedOut)))
+        #expect(AtticClientError.differentServer(host: "nas.local").localizedDescription.contains("nas.local"))
+    }
 }

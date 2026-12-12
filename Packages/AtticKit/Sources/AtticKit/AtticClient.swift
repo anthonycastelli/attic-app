@@ -8,10 +8,26 @@ public enum AtticClientError: Error, Sendable, Equatable {
     case notSignedIn
     /// Neither the home nor the public address answered.
     case offline
+    /// An address answered, but as a different Attic server: the server was reinstalled
+    /// or reset, or this is another network where the home address belongs to someone else.
+    case differentServer(host: String)
     case invalidResponse(status: Int)
 
     public var code: APIErrorCode? {
         if case let .api(code, _, _, _) = self { code } else { nil }
+    }
+
+    /// Whether only signing in again fixes this: the server no longer accepts this
+    /// device, or the saved address now belongs to a different server.
+    public var needsSignIn: Bool {
+        switch self {
+        case .notSignedIn, .differentServer: true
+        default: false
+        }
+    }
+
+    public static func needsSignIn(_ error: any Error) -> Bool {
+        (error as? AtticClientError)?.needsSignIn ?? false
     }
 }
 
@@ -21,6 +37,7 @@ extension AtticClientError: LocalizedError {
         case let .api(_, reason, _, _): reason
         case .notSignedIn: String(localized: "This device is signed out of Attic.")
         case .offline: String(localized: "Can't reach your Attic server.")
+        case let .differentServer(host): String(localized: "A different Attic server is answering at \(host). If your server was reset or reinstalled, sign in again.")
         case let .invalidResponse(status): String(localized: "The server sent an unexpected answer (\(status)).")
         }
     }
@@ -146,6 +163,12 @@ public final class AtticClient: Sendable {
         if let token = self.store.refreshToken {
             _ = try? await self.send("POST", Endpoint.logout, body: RefreshRequest(refreshToken: token), authenticated: true)
         }
+        await self.forget()
+    }
+
+    /// Forgets the account on this device without telling the server, for when the
+    /// server no longer accepts this device or isn't the same server any more.
+    public func forget() async {
         await self.tokens.clear()
         self.store.signOut()
     }
