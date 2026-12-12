@@ -51,6 +51,8 @@ targets:
     info:
       path: Attic/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Attic
         NSCameraUsageDescription: Attic uses the camera to scan the sign-in code from your server.
         LSApplicationCategoryType: public.app-category.productivity
@@ -92,6 +94,8 @@ targets:
     info:
       path: AtticFileProvider/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Attic
         NSExtension:
           NSExtensionPointIdentifier: com.apple.fileprovider-nonui
@@ -136,6 +140,8 @@ targets:
     info:
       path: AtticFileProviderUI/Info.plist
       properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Attic
         NSExtension:
           NSExtensionPointIdentifier: com.apple.fileprovider-actionsui
