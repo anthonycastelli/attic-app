@@ -37,7 +37,20 @@ public enum DeviceName {
         #if os(macOS)
             Host.current().localizedName ?? "Mac"
         #else
-            ProcessInfo.processInfo.hostName.isEmpty ? "iPhone" : ProcessInfo.processInfo.hostName
+            // Not ProcessInfo.hostName: it looks the name up on the network and can block
+            // for many seconds.
+            Self.modelName
         #endif
     }
+
+    #if !os(macOS)
+        /// "iPhone" or "iPad", from the hardware identifier ("iPhone17,1", "iPad16,3").
+        private static var modelName: String {
+            var info = utsname()
+            uname(&info)
+            let machine = withUnsafeBytes(of: &info.machine) { String(decoding: $0.prefix(while: { $0 != 0 }), as: UTF8.self) }
+            let identifier = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? machine
+            return identifier.hasPrefix("iPad") ? "iPad" : "iPhone"
+        }
+    #endif
 }
