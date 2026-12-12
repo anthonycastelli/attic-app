@@ -1,0 +1,66 @@
+import AtticAPI
+@testable import AtticKit
+import AtticSampleData
+import Foundation
+import Testing
+
+struct AtticKitTests {
+    @Test func syncAnchorsRoundTripAndNameTheirServer() throws {
+        let anchor = SyncAnchor(seq: 4182, serverID: SampleData.serverID)
+        let decoded = try #require(SyncAnchor(data: anchor.data))
+        #expect(decoded == anchor)
+        #expect(SyncAnchor(data: Data("garbage".utf8)) == nil)
+        #expect(SyncAnchor(seq: 1, serverID: SampleData.serverID) < anchor)
+    }
+
+    @Test func pageCursorsTreatEmptyAsTheStart() {
+        #expect(PageCursor.cursor(from: Data()) == nil)
+        #expect(PageCursor.cursor(from: PageCursor.data("Recipes.numbers")) == "Recipes.numbers")
+    }
+
+    @Test func fingerprintsAreGroupedForReading() {
+        let pin = "3f2a91c0d4e5b6a7" + String(repeating: "0", count: 48)
+        #expect(CertificateTrust.displayFingerprint(pin) == "3F2A 91C0 D4E5 B6A7")
+    }
+
+    @Test func accountsSaveToTheGroupFolder() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let store = AccountStore(directory: folder)
+        #expect(store.load() == nil)
+        try store.save(SampleData.account)
+        #expect(store.load() == SampleData.account)
+    }
+
+    @Test func serverInfoUpdatesAddressesButKeepsTheHomeOneIfUnreported() {
+        var account = SampleData.account
+        account.update(with: ServerInfo(
+            serverID: SampleData.serverID,
+            name: "The Smiths",
+            version: "1.0.3",
+            apiVersion: 1,
+            lanURL: nil,
+            remoteURL: URL(string: "https://files.smithfamily.net"),
+            publicLinksEnabled: true,
+            mcpEnabled: false,
+            lanCertificatePin: "abc",
+        ))
+        #expect(account.serverName == "The Smiths")
+        #expect(account.lanURL == URL(string: "https://attic.local"))
+        #expect(account.remoteURL == URL(string: "https://files.smithfamily.net"))
+        #expect(account.certificatePin == "abc")
+    }
+
+    @Test func apiErrorsDecodeIntoTheirCodes() {
+        let body = Data(#"{"error":"version_conflict","reason":"Changed elsewhere."}"#.utf8)
+        let error = AtticClient.error(data: body, status: 409)
+        #expect(error.code == .versionConflict)
+        #expect(AtticClient.error(data: Data("<html>".utf8), status: 502) == .invalidResponse(status: 502))
+    }
+
+    @Test func routesKnowWhetherTheyreHome() {
+        #expect(Route.home(URL(string: "https://attic.local")!).isHome)
+        #expect(!Route.away(URL(string: "https://attic.example.com")!).isHome)
+        #expect(Route.offline.baseURL == nil)
+    }
+}
