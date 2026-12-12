@@ -47,6 +47,7 @@ targets:
         com.apple.security.network.client: true
         com.apple.security.application-groups: [$(ATTIC_APP_GROUP)]
         keychain-access-groups: [$(AppIdentifierPrefix)com.anthony.Attic]
+        com.apple.developer.applesignin: [Default]
     info:
       path: Attic/Info.plist
       properties:

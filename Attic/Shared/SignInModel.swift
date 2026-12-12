@@ -1,7 +1,9 @@
 import AtticAPI
 import AtticKit
+import AuthenticationServices
 import Foundation
 import Observation
+import SwiftUI
 
 /// The connect-and-sign-in steps, shared by the Mac and iPhone screens.
 @Observable
@@ -16,11 +18,39 @@ final class SignInModel {
     private(set) var needsTwoFactor = false
     private(set) var isWorking = false
     var error: String?
+    /// A Google or Apple sign-in waiting for the two-factor code.
+    private(set) var pendingProvider: PendingProvider?
+    /// The raw nonce of the Sign in with Apple sheet that's open.
+    private var appleNonce: String?
+
+    enum PendingProvider {
+        case apple(identityToken: String, nonce: String)
+        case google(code: String, verifier: String)
+
+        var name: String {
+            switch self {
+            case .apple: "Apple"
+            case .google: "Google"
+            }
+        }
+    }
+
+    /// Sign in with Apple, unless the owner turned it off (or the server predates it).
+    var offersApple: Bool {
+        self.inviteCode == nil && self.probe?.info.signInProviders?.contains(.apple) == true
+    }
+
+    /// Google needs a public address the browser sheet can open.
+    var offersGoogle: Bool {
+        guard self.inviteCode == nil, let probe, probe.info.signInProviders?.contains(.google) == true else { return false }
+        return ProviderSignIn.browserBase(for: probe) != nil
+    }
 
     var serverHost: String { self.probe?.url.host() ?? "" }
 
     var canSignIn: Bool {
-        !self.isWorking && !self.password.isEmpty
+        if self.pendingProvider != nil { return !self.isWorking && self.twoFactorCode.count >= 6 }
+        return !self.isWorking && !self.password.isEmpty
             && (self.inviteCode != nil || !self.username.isEmpty)
             && (!self.needsTwoFactor || self.twoFactorCode.count >= 6)
     }
@@ -74,6 +104,7 @@ final class SignInModel {
 
     func signIn() async -> AtticClient? {
         guard let probe else { return nil }
+        if let pending = self.pendingProvider { return await self.finishProvider(pending, probe: probe) }
         self.isWorking = true
         defer { self.isWorking = false }
         do {
@@ -90,6 +121,84 @@ final class SignInModel {
         } catch let error as AtticClientError where error.code == .twoFactorRequired {
             self.needsTwoFactor = true
             self.error = nil
+        } catch {
+            self.error = error.localizedDescription
+        }
+        return nil
+    }
+
+    /// Goes back to the username and password.
+    func cancelProvider() {
+        self.pendingProvider = nil
+        self.needsTwoFactor = false
+        self.twoFactorCode = ""
+    }
+
+    // MARK: Apple
+
+    func prepareApple(_ request: ASAuthorizationAppleIDRequest) {
+        self.appleNonce = ProviderSignIn.prepare(request)
+    }
+
+    func completeApple(_ result: Result<ASAuthorization, any Error>) async -> AtticClient? {
+        guard let probe else { return nil }
+        do {
+            guard let token = try ProviderSignIn.appleIdentityToken(result), let nonce = self.appleNonce else { return nil }
+            return await self.finishProvider(.apple(identityToken: token, nonce: nonce), probe: probe)
+        } catch {
+            self.error = error.localizedDescription
+            return nil
+        }
+    }
+
+    // MARK: Google
+
+    func signInWithGoogle(using session: WebAuthenticationSession) async -> AtticClient? {
+        guard let probe, let base = ProviderSignIn.browserBase(for: probe) else { return nil }
+        let verifier = ProviderSignIn.randomToken() + ProviderSignIn.randomToken()
+        let url = BrowserSignIn.startURL(base: base, provider: .google, codeChallenge: ProviderSignIn.codeChallenge(for: verifier))
+        do {
+            switch try await ProviderSignIn.openBrowser(url, using: session) {
+            case let .code(code):
+                return await self.finishProvider(.google(code: code, verifier: verifier), probe: probe)
+            case let .failed(message):
+                self.error = message
+            case .cancelled, .linked:
+                break
+            }
+        } catch {
+            self.error = error.localizedDescription
+        }
+        return nil
+    }
+
+    // MARK: Finishing
+
+    /// Trades a Google code or Apple token for an account; asks for the two-factor code
+    /// when the account has one, then sends the same sign-in again with it.
+    private func finishProvider(_ pending: PendingProvider, probe: ServerProbe) async -> AtticClient? {
+        self.isWorking = true
+        defer { self.isWorking = false }
+        let code = self.pendingProvider == nil ? nil : self.twoFactorCode
+        do {
+            let client = switch pending {
+            case let .apple(token, nonce):
+                try await AtticClient.signInWithApple(probe: probe, identityToken: token, nonce: nonce,
+                                                      totpCode: code, deviceName: DeviceName.current)
+            case let .google(authCode, verifier):
+                try await AtticClient.exchangeCode(probe: probe, code: authCode, codeVerifier: verifier,
+                                                   totpCode: code, deviceName: DeviceName.current)
+            }
+            self.cancelProvider()
+            self.error = nil
+            return client
+        } catch let error as AtticClientError where error.code == .twoFactorRequired {
+            self.pendingProvider = pending
+            self.needsTwoFactor = true
+            self.error = code == nil ? nil : error.localizedDescription
+        } catch let error as AtticClientError where error.code == .identityNotLinked {
+            self.cancelProvider()
+            self.error = error.localizedDescription
         } catch {
             self.error = error.localizedDescription
         }

@@ -1,4 +1,5 @@
 import AtticKit
+import AuthenticationServices
 import SwiftUI
 
 /// "Sign In": username, password and, when the account has it, a two-factor code.
@@ -7,6 +8,7 @@ struct SignInView: View {
     var onBack: () -> Void
     var onSignedIn: (AtticClient) async -> Void
     @FocusState private var focus: Field?
+    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
 
     enum Field {
         case username, password, code
@@ -26,14 +28,20 @@ struct SignInView: View {
             }
 
             Form {
-                if self.signIn.inviteCode == nil {
-                    TextField("Username:", text: self.$signIn.username)
-                        .textContentType(.username)
-                        .focused(self.$focus, equals: .username)
+                if let pending = self.signIn.pendingProvider {
+                    Text("Signed in with \(pending.name). Enter the code from your authenticator app to finish.")
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    if self.signIn.inviteCode == nil {
+                        TextField("Username:", text: self.$signIn.username)
+                            .textContentType(.username)
+                            .focused(self.$focus, equals: .username)
+                    }
+                    SecureField(self.signIn.inviteCode == nil ? "Password:" : "Choose a password:", text: self.$signIn.password)
+                        .textContentType(self.signIn.inviteCode == nil ? .password : .newPassword)
+                        .focused(self.$focus, equals: .password)
                 }
-                SecureField(self.signIn.inviteCode == nil ? "Password:" : "Choose a password:", text: self.$signIn.password)
-                    .textContentType(self.signIn.inviteCode == nil ? .password : .newPassword)
-                    .focused(self.$focus, equals: .password)
                 if self.signIn.needsTwoFactor {
                     TextField("Two-factor code:", text: self.$signIn.twoFactorCode)
                         .textContentType(.oneTimeCode)
@@ -42,6 +50,24 @@ struct SignInView: View {
             }
             .formStyle(.columns)
             .onSubmit { self.submit() }
+
+            if self.signIn.pendingProvider == nil, self.signIn.offersApple || self.signIn.offersGoogle {
+                VStack(spacing: 8) {
+                    if self.signIn.offersApple {
+                        AppleSignInButton(onRequest: self.signIn.prepareApple) { result in
+                            Task { await self.finish(self.signIn.completeApple(result)) }
+                        }
+                    }
+                    if self.signIn.offersGoogle {
+                        GoogleSignInButton {
+                            Task { await self.finish(self.signIn.signInWithGoogle(using: self.webAuthenticationSession)) }
+                        }
+                    }
+                }
+                .frame(maxWidth: 280)
+                .frame(maxWidth: .infinity)
+                .disabled(self.signIn.isWorking)
+            }
 
             if let note = self.signIn.certificateNote {
                 Label(note, systemImage: self.signIn.certificateSymbol)
@@ -58,7 +84,11 @@ struct SignInView: View {
             }
 
             HStack {
-                Button("Back", action: self.onBack)
+                if self.signIn.pendingProvider != nil {
+                    Button("Use Password Instead") { self.signIn.cancelProvider() }
+                } else {
+                    Button("Back", action: self.onBack)
+                }
                 Spacer()
                 if self.signIn.isWorking { ProgressView().controlSize(.small) }
                 Button(self.signIn.inviteCode == nil ? "Sign In" : "Join", action: self.submit)
@@ -74,10 +104,10 @@ struct SignInView: View {
 
     private func submit() {
         guard self.signIn.canSignIn else { return }
-        Task {
-            if let client = await self.signIn.signIn() {
-                await self.onSignedIn(client)
-            }
-        }
+        Task { await self.finish(self.signIn.signIn()) }
+    }
+
+    private func finish(_ client: AtticClient?) async {
+        if let client { await self.onSignedIn(client) }
     }
 }

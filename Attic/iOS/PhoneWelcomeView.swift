@@ -1,5 +1,6 @@
 import AtticAPI
 import AtticKit
+import AuthenticationServices
 import SwiftUI
 import VisionKit
 
@@ -126,6 +127,7 @@ struct PhoneSignInView: View {
     @Environment(AppModel.self) private var model
     @Bindable var signIn: SignInModel
     @FocusState private var focus: Field?
+    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
 
     enum Field { case username, password, code }
 
@@ -140,16 +142,18 @@ struct PhoneSignInView: View {
                 }
             }
             Section {
-                if self.signIn.inviteCode == nil {
-                    TextField("Username", text: self.$signIn.username)
-                        .textContentType(.username)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .focused(self.$focus, equals: .username)
+                if self.signIn.pendingProvider == nil {
+                    if self.signIn.inviteCode == nil {
+                        TextField("Username", text: self.$signIn.username)
+                            .textContentType(.username)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .focused(self.$focus, equals: .username)
+                    }
+                    SecureField(self.signIn.inviteCode == nil ? "Password" : "Choose a password", text: self.$signIn.password)
+                        .textContentType(self.signIn.inviteCode == nil ? .password : .newPassword)
+                        .focused(self.$focus, equals: .password)
                 }
-                SecureField(self.signIn.inviteCode == nil ? "Password" : "Choose a password", text: self.$signIn.password)
-                    .textContentType(self.signIn.inviteCode == nil ? .password : .newPassword)
-                    .focused(self.$focus, equals: .password)
                 if self.signIn.needsTwoFactor {
                     TextField("Two-factor code", text: self.$signIn.twoFactorCode)
                         .textContentType(.oneTimeCode)
@@ -159,9 +163,38 @@ struct PhoneSignInView: View {
             } header: {
                 Text("Account")
             } footer: {
-                Text(self.signIn.needsTwoFactor
-                    ? "Enter the six-digit code from your authenticator app."
-                    : "You'll confirm with your two-factor code next, if you set one up. Your password goes only to your server.")
+                if let pending = self.signIn.pendingProvider {
+                    Text("Signed in with \(pending.name). Enter the six-digit code from your authenticator app to finish.")
+                } else {
+                    Text(self.signIn.needsTwoFactor
+                        ? "Enter the six-digit code from your authenticator app."
+                        : "You'll confirm with your two-factor code next, if you set one up. Your password goes only to your server.")
+                }
+            }
+            if self.signIn.pendingProvider != nil {
+                Section {
+                    Button("Use Password Instead") { self.signIn.cancelProvider() }
+                }
+            } else if self.signIn.offersApple || self.signIn.offersGoogle {
+                Section {
+                    if self.signIn.offersApple {
+                        AppleSignInButton(height: 44, onRequest: self.signIn.prepareApple) { result in
+                            Task { await self.finish(self.signIn.completeApple(result)) }
+                        }
+                    }
+                    if self.signIn.offersGoogle {
+                        GoogleSignInButton(height: 44) {
+                            Task { await self.finish(self.signIn.signInWithGoogle(using: self.webAuthenticationSession)) }
+                        }
+                    }
+                } footer: {
+                    Text(self.signIn.offersGoogle
+                        ? "Works once you've connected Google or Apple in Account."
+                        : "Works once you've connected Apple in Account.")
+                }
+                .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+                .listRowBackground(Color.clear)
+                .disabled(self.signIn.isWorking)
             }
             if let error = self.signIn.error {
                 Text(error).foregroundStyle(.red)
@@ -180,9 +213,11 @@ struct PhoneSignInView: View {
     }
 
     private func submit() {
-        Task {
-            if let client = await self.signIn.signIn() { await self.model.signedIn(client) }
-        }
+        Task { await self.finish(self.signIn.signIn()) }
+    }
+
+    private func finish(_ client: AtticClient?) async {
+        if let client { await self.model.signedIn(client) }
     }
 }
 

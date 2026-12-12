@@ -1,3 +1,4 @@
+import AtticAPI
 import AtticKit
 import AtticUI
 import HouseKit
@@ -42,7 +43,8 @@ struct WelcomeView: View {
             if self.model.phase == .signedIn { self.step = .finder }
         }
         .onOpenURL { url in
-            // attic://join?server=…&code=… from an invite.
+            // attic://join?server=…&code=… from an invite. (attic://auth goes to the browser sheet.)
+            guard InviteLink(url: url) != nil else { return }
             self.signIn.addressText = url.absoluteString
             Task {
                 if await self.signIn.connectToTypedAddress() { self.step = .signIn }
