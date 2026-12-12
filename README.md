@@ -4,6 +4,11 @@ One multiplatform app for the Attic server. On a Mac it lives in the menu bar an
 Attic in the Finder sidebar; on iPhone and iPad it's a four-tab app that also shows Attic
 in the Files app.
 
+<p align="center">
+  <img src="docs/screenshots/iphone-files.png" alt="The Files tab on iPhone" width="32%">
+  <img src="docs/screenshots/iphone-folder-dark.png" alt="A folder on iPhone, in dark mode" width="32%">
+</p>
+
 ## Repositories
 
 This repo expects the shared API models checked out beside it:
