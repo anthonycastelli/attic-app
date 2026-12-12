@@ -44,7 +44,7 @@ struct SignInView: View {
             .onSubmit { self.submit() }
 
             if let note = self.signIn.certificateNote {
-                Label(note, systemImage: "lock.fill")
+                Label(note, systemImage: self.signIn.certificateSymbol)
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }

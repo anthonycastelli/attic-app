@@ -125,7 +125,7 @@ struct PhoneSignInView: View {
             Section {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(self.signIn.probe?.info.name ?? "").font(.headline)
-                    Label(self.signIn.certificateNote ?? "\(self.signIn.serverHost) · verified", systemImage: "checkmark.seal.fill")
+                    Label(self.signIn.certificateNote ?? "\(self.signIn.serverHost) · verified", systemImage: self.signIn.isEncrypted ? "checkmark.seal.fill" : self.signIn.certificateSymbol)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

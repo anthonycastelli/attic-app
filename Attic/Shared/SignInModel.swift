@@ -25,9 +25,18 @@ final class SignInModel {
             && (!self.needsTwoFactor || self.twoFactorCode.count >= 6)
     }
 
+    /// False for a plain http:// address, such as a dev server.
+    var isEncrypted: Bool { self.probe?.url.scheme != "http" }
+
+    /// The symbol beside the certificate line.
+    var certificateSymbol: String { self.isEncrypted ? "lock.fill" : "lock.open" }
+
     /// The certificate line under the form.
     var certificateNote: String? {
         guard let probe else { return nil }
+        if !self.isEncrypted {
+            return String(localized: "\(self.serverHost) · not encrypted")
+        }
         if probe.isPubliclyTrusted {
             return String(localized: "Certificate verified for \(self.serverHost)")
         }
