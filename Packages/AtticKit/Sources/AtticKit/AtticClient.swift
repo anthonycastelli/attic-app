@@ -1,0 +1,479 @@
+import AtticAPI
+import CryptoKit
+import Foundation
+
+public enum AtticClientError: Error, Sendable, Equatable {
+    /// The server answered with one of the shared error codes.
+    case api(APIErrorCode, reason: String, item: ItemDTO?, status: Int)
+    case notSignedIn
+    /// Neither the home nor the public address answered.
+    case offline
+    case invalidResponse(status: Int)
+
+    public var code: APIErrorCode? {
+        if case let .api(code, _, _, _) = self { code } else { nil }
+    }
+}
+
+extension AtticClientError: LocalizedError {
+    public var errorDescription: String? {
+        switch self {
+        case let .api(_, reason, _, _): reason
+        case .notSignedIn: String(localized: "This device is signed out of Attic.")
+        case .offline: String(localized: "Can't reach your Attic server.")
+        case let .invalidResponse(status): String(localized: "The server sent an unexpected answer (\(status)).")
+        }
+    }
+}
+
+/// What a new device learns about a server before signing in.
+public struct ServerProbe: Sendable {
+    public var url: URL
+    public var info: ServerInfo
+    /// The home certificate's root pin, when the address uses Caddy's own certificate.
+    public var observedPin: String?
+    /// Whether the system trusted the certificate without a pin (a public address).
+    public var isPubliclyTrusted: Bool
+}
+
+/// Talks to one Attic server for the signed-in account.
+public final class AtticClient: Sendable {
+    public let store: AccountStore
+    public let connection: Connection
+    let tokens: Tokens
+
+    public init(account: ServerAccount, store: AccountStore = AccountStore(), initialTokens: TokenResponse? = nil) {
+        self.store = store
+        self.connection = Connection(account: account)
+        self.tokens = Tokens(store: store, initial: initialTokens)
+    }
+
+    /// The client for the saved account, if this device is signed in.
+    public static func restore(store: AccountStore = AccountStore()) -> AtticClient? {
+        guard let account = store.load(), store.refreshToken != nil else { return nil }
+        return AtticClient(account: account, store: store)
+    }
+
+    public var account: ServerAccount {
+        get async { await self.connection.account }
+    }
+
+    // MARK: Before sign-in
+
+    /// Asks an address what server it is. Accepts a home certificate on first use and
+    /// reports its pin. A pin the person already has (from an invite link) must match.
+    public static func probe(_ url: URL, expectedPin: String? = nil) async throws -> ServerProbe {
+        let trust = TrustDelegate()
+        let host = url.host() ?? ""
+        let session = URLSession(configuration: .ephemeral, delegate: trust, delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+        var request = URLRequest(url: url.appending(path: Endpoint.serverInfo))
+        request.timeoutInterval = 8
+
+        // Publicly trusted first.
+        trust.setPolicy(.system, for: host)
+        if let (data, response) = try? await session.data(for: request) {
+            let info = try Self.decode(ServerInfo.self, data: data, response: response)
+            return ServerProbe(url: url, info: info, observedPin: nil, isPubliclyTrusted: true)
+        }
+        trust.setPolicy(expectedPin.map { .pinned($0) } ?? .trustOnFirstUse, for: host)
+        let (data, response) = try await session.data(for: request)
+        let info = try Self.decode(ServerInfo.self, data: data, response: response)
+        return ServerProbe(url: url, info: info, observedPin: trust.lastPin(for: host), isPubliclyTrusted: false)
+    }
+
+    /// Signs in with a username and password (or redeems an invite) and saves the account.
+    public static func signIn(
+        probe: ServerProbe,
+        username: String? = nil,
+        password: String,
+        totpCode: String? = nil,
+        inviteCode: String? = nil,
+        deviceName: String,
+        store: AccountStore = AccountStore(),
+    ) async throws -> AtticClient {
+        let trust = TrustDelegate()
+        let host = probe.url.host() ?? ""
+        let pin = probe.isPubliclyTrusted ? nil : (probe.info.lanCertificatePin ?? probe.observedPin)
+        trust.setPolicy(pin.map { .pinned($0) } ?? .system, for: host)
+        let session = URLSession(configuration: .ephemeral, delegate: trust, delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+
+        var request: URLRequest
+        if let inviteCode {
+            request = URLRequest(url: probe.url.appending(path: Endpoint.redeemInvite))
+            request.httpBody = try AtticJSON.makeEncoder().encode(RedeemInviteRequest(
+                code: inviteCode,
+                password: password,
+                deviceName: deviceName,
+                platform: Connection.platform,
+            ))
+        } else {
+            request = URLRequest(url: probe.url.appending(path: Endpoint.login))
+            request.httpBody = try AtticJSON.makeEncoder().encode(LoginRequest(
+                username: username ?? "",
+                password: password,
+                deviceName: deviceName,
+                platform: Connection.platform,
+                totpCode: totpCode,
+            ))
+        }
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let (data, response) = try await session.data(for: request)
+        let tokens = try Self.decode(TokenResponse.self, data: data, response: response)
+
+        let info = probe.info
+        // The address used to sign in is the home one unless it's publicly trusted.
+        let lan = probe.isPubliclyTrusted ? info.lanURL : probe.url
+        let remote = probe.isPubliclyTrusted ? (info.remoteURL ?? probe.url) : info.remoteURL
+        let account = ServerAccount(
+            serverID: info.serverID,
+            serverName: info.name,
+            lanURL: lan,
+            remoteURL: remote,
+            certificatePin: pin,
+            deviceID: tokens.deviceID,
+            user: tokens.user,
+        )
+        try store.setRefreshToken(tokens.refreshToken)
+        try store.save(account)
+        return AtticClient(account: account, store: store, initialTokens: tokens)
+    }
+
+    /// Signs this device out on the server and forgets the account.
+    public func signOut() async {
+        if let token = self.store.refreshToken {
+            _ = try? await self.send("POST", Endpoint.logout, body: RefreshRequest(refreshToken: token), authenticated: true)
+        }
+        await self.tokens.clear()
+        self.store.signOut()
+    }
+
+    // MARK: Requests
+
+    static func decode<T: Decodable>(_: T.Type, data: Data, response: URLResponse) throws -> T {
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else { throw Self.error(data: data, status: status) }
+        do {
+            return try AtticJSON.makeDecoder().decode(T.self, from: data)
+        } catch {
+            throw AtticClientError.invalidResponse(status: status)
+        }
+    }
+
+    static func error(data: Data, status: Int) -> AtticClientError {
+        if let body = try? AtticJSON.makeDecoder().decode(APIErrorBody.self, from: data) {
+            return .api(body.error, reason: body.reason, item: body.item, status: status)
+        }
+        return .invalidResponse(status: status)
+    }
+
+    private func refresh(_ token: String) async throws -> TokenResponse {
+        let base = try await self.connection.baseURL()
+        var request = URLRequest(url: base.appending(path: Endpoint.refresh))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try AtticJSON.makeEncoder().encode(RefreshRequest(refreshToken: token))
+        let (data, response) = try await self.connection.session.data(for: request)
+        do {
+            let tokens = try Self.decode(TokenResponse.self, data: data, response: response)
+            var account = await self.connection.account
+            account.user = tokens.user
+            await self.connection.update(account)
+            try? self.store.save(account)
+            return tokens
+        } catch let error as AtticClientError where error.code == .notAuthenticated {
+            // Revoked from Account › Devices, or the account was turned off.
+            throw AtticClientError.notSignedIn
+        }
+    }
+
+    /// Builds and sends a request on the current route. A failed connection re-probes the
+    /// route and tries once more; an expired token refreshes and tries once more.
+    func perform(_ build: @Sendable (URL) throws -> URLRequest, authenticated: Bool = true) async throws -> (Data, HTTPURLResponse) {
+        var attempt = 0
+        var refreshed = false
+        while true {
+            attempt += 1
+            let base = try await self.connection.baseURL()
+            var request = try build(base)
+            if authenticated {
+                let token = try await self.tokens.token { [unowned self] in try await self.refresh($0) }
+                request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            }
+            do {
+                let (data, response) = try await self.connection.session.data(for: request)
+                guard let http = response as? HTTPURLResponse else { throw AtticClientError.invalidResponse(status: 0) }
+                if http.statusCode == 401, authenticated, !refreshed {
+                    refreshed = true
+                    _ = try await self.tokens.forceRefresh { [unowned self] in try await self.refresh($0) }
+                    continue
+                }
+                return (data, http)
+            } catch let error as URLError where attempt < 2 && error.code != .cancelled {
+                await self.connection.invalidate()
+            }
+        }
+    }
+
+    @discardableResult
+    func send(_ method: String, _ path: String, query: [URLQueryItem] = [], body: (some Encodable & Sendable)? = String?.none,
+              authenticated: Bool = true) async throws -> Data
+    {
+        let encoded = try body.map { try AtticJSON.makeEncoder().encode($0) }
+        let (data, response) = try await self.perform({ base in
+            var url = base.appending(path: path)
+            if !query.isEmpty { url.append(queryItems: query) }
+            var request = URLRequest(url: url)
+            request.httpMethod = method
+            if let encoded {
+                request.httpBody = encoded
+                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            }
+            return request
+        }, authenticated: authenticated)
+        guard (200..<300).contains(response.statusCode) else { throw Self.error(data: data, status: response.statusCode) }
+        return data
+    }
+
+    func get<T: Decodable>(_: T.Type, _ path: String, query: [URLQueryItem] = []) async throws -> T {
+        let data = try await self.send("GET", path, query: query)
+        return try AtticJSON.makeDecoder().decode(T.self, from: data)
+    }
+
+    func call<T: Decodable>(_ method: String, _ path: String, body: (some Encodable & Sendable)? = String?.none) async throws -> T {
+        let data = try await self.send(method, path, body: body)
+        return try AtticJSON.makeDecoder().decode(T.self, from: data)
+    }
+
+    // MARK: Account
+
+    public func serverInfo() async throws -> ServerInfo {
+        let info = try await self.get(ServerInfo.self, Endpoint.serverInfo)
+        var account = await self.connection.account
+        account.update(with: info)
+        await self.connection.update(account)
+        try? self.store.save(account)
+        return info
+    }
+
+    public func me() async throws -> UserDTO {
+        let user = try await self.get(UserDTO.self, Endpoint.me)
+        var account = await self.connection.account
+        if account.user != user {
+            account.user = user
+            await self.connection.update(account)
+            try? self.store.save(account)
+        }
+        return user
+    }
+
+    public func devices() async throws -> [DeviceDTO] {
+        try await self.get([DeviceDTO].self, Endpoint.myDevices)
+    }
+
+    public func signOutDevice(_ id: UUID) async throws {
+        try await self.send("DELETE", Endpoint.myDevice(id))
+    }
+
+    // MARK: Tree
+
+    public func item(_ id: UUID) async throws -> ItemDTO {
+        try await self.get(ItemDTO.self, Endpoint.item(id))
+    }
+
+    public func children(of id: UUID, cursor: String? = nil, limit: Int = 500) async throws -> ChildrenPage {
+        var query = [URLQueryItem(name: "limit", value: String(limit))]
+        if let cursor { query.append(URLQueryItem(name: "cursor", value: cursor)) }
+        return try await self.get(ChildrenPage.self, Endpoint.children(id), query: query)
+    }
+
+    public func createFolder(named name: String, in parent: UUID) async throws -> ItemDTO {
+        try await self.call("POST", Endpoint.items, body: CreateFolderRequest(parentID: parent, name: name))
+    }
+
+    public func update(_ id: UUID, _ request: UpdateItemRequest) async throws -> ItemDTO {
+        try await self.call("PATCH", Endpoint.item(id), body: request)
+    }
+
+    /// Moves an item to the trash. With a base version, the server refuses if the item
+    /// changed since, so a delete never discards an edit this device hasn't seen.
+    public func delete(_ id: UUID, baseMetadataVersion: Int64? = nil) async throws {
+        let query = baseMetadataVersion.map { [URLQueryItem(name: "baseVersion", value: String($0))] } ?? []
+        try await self.send("DELETE", Endpoint.item(id), query: query)
+    }
+
+    public func search(_ text: String) async throws -> [ItemDTO] {
+        try await self.get([ItemDTO].self, Endpoint.search, query: [URLQueryItem(name: "q", value: text)])
+    }
+
+    public func versions(of id: UUID) async throws -> [VersionDTO] {
+        try await self.get([VersionDTO].self, Endpoint.versions(id))
+    }
+
+    public func restoreVersion(_ version: Int64, of id: UUID) async throws -> ItemDTO {
+        try await self.call("POST", Endpoint.restoreVersion(id, version))
+    }
+
+    public func trash() async throws -> [TrashEntryDTO] {
+        try await self.get([TrashEntryDTO].self, Endpoint.trash)
+    }
+
+    public func restoreFromTrash(_ id: UUID) async throws -> ItemDTO {
+        try await self.call("POST", Endpoint.restoreTrash(id))
+    }
+
+    // MARK: Sync
+
+    /// The current anchor, without any changes: where a new device starts.
+    public func currentAnchor() async throws -> Int64 {
+        try await self.get(ChangesResponse.self, Endpoint.changes).anchor
+    }
+
+    public func changes(since anchor: Int64, limit: Int = 500) async throws -> ChangesResponse {
+        try await self.get(ChangesResponse.self, Endpoint.changes, query: [
+            URLQueryItem(name: "since", value: String(anchor)),
+            URLQueryItem(name: "limit", value: String(limit)),
+        ])
+    }
+
+    /// Waits up to `timeout` seconds for anything newer than `anchor`.
+    public func waitForChanges(since anchor: Int64, timeout: Int = 50) async throws -> ChangesWaitResponse {
+        try await self.get(ChangesWaitResponse.self, Endpoint.changesWait, query: [
+            URLQueryItem(name: "since", value: String(anchor)),
+            URLQueryItem(name: "timeout", value: String(timeout)),
+        ])
+    }
+
+    // MARK: Content
+
+    /// Downloads a file's current content to a temporary file the caller moves.
+    public func download(_ id: UUID, version: Int64? = nil, progress: Progress? = nil) async throws -> (URL, contentVersion: Int64?) {
+        let path = version.map { Endpoint.versionContent(id, $0) } ?? Endpoint.content(id)
+        var refreshed = false
+        while true {
+            let base = try await self.connection.baseURL()
+            var request = URLRequest(url: base.appending(path: path))
+            let token = try await self.tokens.token { [unowned self] in try await self.refresh($0) }
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            let delegate = progress.map(DownloadProgress.init)
+            let (url, response): (URL, URLResponse)
+            do {
+                (url, response) = try await self.connection.session.download(for: request, delegate: delegate)
+            } catch is URLError {
+                await self.connection.invalidate()
+                throw AtticClientError.offline
+            }
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if status == 401, !refreshed {
+                refreshed = true
+                _ = try await self.tokens.forceRefresh { [unowned self] in try await self.refresh($0) }
+                continue
+            }
+            guard status == 200 else {
+                let data = (try? Data(contentsOf: url)) ?? Data()
+                throw Self.error(data: data, status: status)
+            }
+            let header = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "X-Attic-Content-Version")
+            return (url, header.flatMap { Int64($0) })
+        }
+    }
+
+    /// Uploads a file in chunks. A session for the same item, size and hash is resumed
+    /// from where it stopped, so a dropped connection only re-sends the chunk in flight.
+    public func upload(
+        _ file: URL,
+        replacing itemID: UUID? = nil,
+        baseContentVersion: Int64? = nil,
+        parentID: UUID? = nil,
+        name: String? = nil,
+        progress: Progress? = nil,
+    ) async throws -> ItemDTO {
+        let size = try Int64(FileManager.default.attributesOfItem(atPath: file.path)[.size] as? NSNumber ?? 0)
+        let hash = try Self.sha256(of: file)
+        let request = CreateUploadRequest(
+            itemID: itemID,
+            parentID: itemID == nil ? parentID : nil,
+            name: itemID == nil ? name : nil,
+            size: size,
+            sha256: hash,
+            baseContentVersion: baseContentVersion,
+        )
+        let resumeKey = "upload.\(itemID?.uuidString ?? "\(parentID?.uuidString ?? "")/\(name ?? "")").\(hash)"
+        var session: UploadSessionDTO?
+        if let saved = AppGroup.defaults.string(forKey: resumeKey).flatMap(UUID.init(uuidString:)) {
+            session = try? await self.get(UploadSessionDTO.self, Endpoint.upload(saved))
+        }
+        if session == nil {
+            session = try await self.call("POST", Endpoint.uploads, body: request)
+            AppGroup.defaults.set(session?.id.uuidString, forKey: resumeKey)
+        }
+        guard let session else { throw AtticClientError.invalidResponse(status: 0) }
+        progress?.totalUnitCount = max(size, 1)
+
+        let handle = try FileHandle(forReadingFrom: file)
+        defer { try? handle.close() }
+        let received = Set(session.receivedChunks)
+        for index in 0..<session.chunkCount {
+            try Task.checkCancellation()
+            let offset = UInt64(index) * UInt64(session.chunkSize)
+            let length = Int(min(Int64(session.chunkSize), size - Int64(offset)))
+            if received.contains(index) {
+                progress?.completedUnitCount += Int64(length)
+                continue
+            }
+            try handle.seek(toOffset: offset)
+            let chunk = try handle.read(upToCount: length) ?? Data()
+            let (data, response) = try await self.perform { base in
+                var request = URLRequest(url: base.appending(path: Endpoint.uploadChunk(session.id, index)))
+                request.httpMethod = "PUT"
+                request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+                request.httpBody = chunk
+                return request
+            }
+            guard (200..<300).contains(response.statusCode) else { throw Self.error(data: data, status: response.statusCode) }
+            progress?.completedUnitCount += Int64(length)
+        }
+        do {
+            let item: ItemDTO = try await self.call("POST", Endpoint.commitUpload(session.id))
+            AppGroup.defaults.removeObject(forKey: resumeKey)
+            return item
+        } catch let error as AtticClientError where error.code == .versionConflict || error.code == .hashMismatch {
+            AppGroup.defaults.removeObject(forKey: resumeKey)
+            throw error
+        }
+    }
+
+    static func sha256(of file: URL) throws -> String {
+        let handle = try FileHandle(forReadingFrom: file)
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        while let data = try handle.read(upToCount: 1 << 20), !data.isEmpty {
+            hasher.update(data: data)
+        }
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+}
+
+/// Reports a download's bytes to a `Progress` the File Provider shows in Finder.
+final class DownloadProgress: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    let progress: Progress
+
+    init(_ progress: Progress) {
+        self.progress = progress
+    }
+
+    func urlSession(_: URLSession, downloadTask _: URLSessionDownloadTask, didFinishDownloadingTo _: URL) {}
+
+    func urlSession(
+        _: URLSession,
+        downloadTask _: URLSessionDownloadTask,
+        didWriteData _: Int64,
+        totalBytesWritten: Int64,
+        totalBytesExpectedToWrite: Int64,
+    ) {
+        if totalBytesExpectedToWrite > 0 { self.progress.totalUnitCount = totalBytesExpectedToWrite }
+        self.progress.completedUnitCount = totalBytesWritten
+    }
+}
