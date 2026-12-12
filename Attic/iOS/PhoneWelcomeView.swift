@@ -20,9 +20,11 @@ struct PhoneWelcomeView: View {
             VStack(spacing: 24) {
                 Spacer()
                 VStack(spacing: 10) {
-                    Image(systemName: "house.lodge.fill")
-                        .font(.system(size: 52))
-                        .foregroundStyle(.tint)
+                    Image(.atticMark)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(height: 72)
+                        .accessibilityHidden(true)
                     Text("Attic").font(.largeTitle.bold())
                     Text("Your family's files, on your own server.")
                         .foregroundStyle(.secondary)

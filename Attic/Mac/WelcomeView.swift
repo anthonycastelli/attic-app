@@ -62,6 +62,12 @@ struct ConnectView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 6) {
+                Image(.atticMark)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: 48)
+                    .padding(.bottom, 6)
+                    .accessibilityHidden(true)
                 Text("Welcome to Attic")
                     .font(.largeTitle.bold())
                 Text("Choose your server to keep your files in Finder and share them with a link.")
