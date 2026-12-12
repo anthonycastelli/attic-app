@@ -6,16 +6,19 @@ import Foundation
 final class ChangeListener: @unchecked Sendable {
     let client: AtticClient
     let domains: DomainManager
+    /// Told about errors only signing in again fixes; the listener stops after one.
+    let onNeedsSignIn: @MainActor @Sendable (AtticClientError) async -> Void
     private var task: Task<Void, Never>?
 
-    init(client: AtticClient, domains: DomainManager) {
+    init(client: AtticClient, domains: DomainManager, onNeedsSignIn: @escaping @MainActor @Sendable (AtticClientError) async -> Void) {
         self.client = client
         self.domains = domains
+        self.onNeedsSignIn = onNeedsSignIn
     }
 
     func start() {
         self.task?.cancel()
-        self.task = Task.detached(priority: .utility) { [client, domains] in
+        self.task = Task.detached(priority: .utility) { [client, domains, onNeedsSignIn] in
             var anchor: Int64?
             var backoff: Duration = .seconds(2)
             while !Task.isCancelled {
@@ -28,7 +31,10 @@ final class ChangeListener: @unchecked Sendable {
                     anchor = result.anchor
                     backoff = .seconds(2)
                 } catch {
-                    if case AtticClientError.notSignedIn = error { return }
+                    if let error = error as? AtticClientError, error.needsSignIn {
+                        await onNeedsSignIn(error)
+                        if error == .notSignedIn { return }
+                    }
                     try? await Task.sleep(for: backoff)
                     backoff = min(backoff * 2, .seconds(60))
                     anchor = nil

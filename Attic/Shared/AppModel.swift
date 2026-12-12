@@ -16,6 +16,10 @@ final class AppModel {
     private(set) var client: AtticClient?
     private(set) var account: ServerAccount?
     private(set) var route: Route = .offline
+    /// Set while the saved address answers as a different Attic server.
+    private(set) var differentServerHost: String?
+    /// Why the app went back to sign-in on its own, shown on the welcome screen.
+    private(set) var signedOutReason: String?
     var lastError: String?
 
     let domains = DomainManager()
@@ -44,21 +48,77 @@ final class AppModel {
             await connection.startMonitoring()
             for await route in await connection.routes() {
                 self.route = route
+                self.differentServerHost = await connection.differentServerHost
             }
         }
-        let listener = ChangeListener(client: client, domains: self.domains)
+        let listener = ChangeListener(client: client, domains: self.domains) { [weak self] error in
+            await self?.handle(error)
+        }
         listener.start()
         self.listener = listener
         Task {
-            _ = try? await client.serverInfo()
-            if let user = try? await client.me() {
-                self.account?.user = user
+            do {
+                _ = try await client.serverInfo()
+                self.account?.user = try await client.me()
+            } catch {
+                await self.handle(error)
             }
             self.route = await connection.currentRoute()
+            self.differentServerHost = await connection.differentServerHost
         }
     }
 
+    /// Reacts to an error only signing in again fixes. A server that no longer accepts this
+    /// device ends the session right away. A different server at the saved address waits
+    /// for the person to choose Sign In Again, since it may just be another network where
+    /// that address belongs to someone else.
+    func handle(_ error: any Error) async {
+        guard let error = error as? AtticClientError, self.phase == .signedIn else { return }
+        switch error {
+        case .notSignedIn:
+            await self.endSession(reason: String(localized: "This device was signed out of Attic. Sign in again to keep your files in sync."))
+        case let .differentServer(host):
+            self.differentServerHost = host
+        default:
+            break
+        }
+    }
+
+    /// Goes back to sign-in after the server stopped accepting this device or was replaced.
+    /// Nothing is sent to the server: it would refuse this device's token anyway.
+    func signInAgain() async {
+        let reason = self.differentServerHost.map {
+            String(localized: "A different Attic server is answering at \($0). Sign in to it to continue.")
+        }
+        await self.endSession(reason: reason)
+    }
+
+    private func endSession(reason: String?) async {
+        self.stopListening()
+        await self.client?.forget()
+        await self.reset()
+        self.signedOutReason = reason
+    }
+
+    private func stopListening() {
+        self.listener?.stop()
+        self.listener = nil
+        self.routeTask?.cancel()
+        self.routeTask = nil
+    }
+
+    private func reset() async {
+        await self.domains.removeAll()
+        self.client = nil
+        self.account = nil
+        self.phase = .signedOut
+        self.route = .offline
+        self.differentServerHost = nil
+        self.signedOutReason = nil
+    }
+
     func signedIn(_ client: AtticClient) async {
+        self.signedOutReason = nil
         self.client = client
         self.account = await client.account
         self.phase = .signedIn
@@ -67,18 +127,16 @@ final class AppModel {
 
     func refreshAccount() async {
         guard let client else { return }
-        if let user = try? await client.me() { self.account?.user = user }
+        do {
+            self.account?.user = try await client.me()
+        } catch {
+            await self.handle(error)
+        }
     }
 
     func signOut() async {
-        self.listener?.stop()
-        self.listener = nil
-        self.routeTask?.cancel()
+        self.stopListening()
         await self.client?.signOut()
-        await self.domains.removeAll()
-        self.client = nil
-        self.account = nil
-        self.phase = .signedOut
-        self.route = .offline
+        await self.reset()
     }
 }
