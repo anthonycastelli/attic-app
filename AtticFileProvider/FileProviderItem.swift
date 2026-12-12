@@ -72,9 +72,14 @@ final class FileProviderItem: NSObject, NSFileProviderItem {
     }
 
     /// "Always keep downloaded" is set on the top folder and inherited by everything in it.
+    /// iOS always downloads on demand.
     var contentPolicy: NSFileProviderContentPolicy {
-        guard self.dto.parentID == nil || self.dto.id == self.identifiers.rootID else { return .inherited }
-        return AppGroup.defaults.bool(forKey: "keepDownloaded") ? .downloadEagerlyAndKeepDownloaded : .downloadLazily
+        #if os(macOS)
+            guard self.dto.parentID == nil || self.dto.id == self.identifiers.rootID else { return .inherited }
+            return AppGroup.defaults.bool(forKey: "keepDownloaded") ? .downloadEagerlyAndKeepDownloaded : .downloadLazily
+        #else
+            .inherited
+        #endif
     }
 
     /// Read by the Finder badges and the right-click menu.
