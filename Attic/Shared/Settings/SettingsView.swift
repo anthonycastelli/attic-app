@@ -84,6 +84,7 @@ struct AccountSettings: View {
                 LabeledContent("Server", value: account.serverName)
                 QuotaBar(user: account.user)
             }
+            SignInMethodsSection()
             Section("Devices") {
                 ForEach(self.devices) { device in
                     HStack {

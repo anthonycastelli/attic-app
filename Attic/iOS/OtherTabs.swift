@@ -121,6 +121,9 @@ struct AccountTab: View {
                         LabeledContent("Signed in as", value: account.user.displayName)
                         QuotaBar(user: account.user)
                     }
+                    if self.model.differentServerHost == nil {
+                        SignInMethodsSection()
+                    }
                     if let host = self.model.differentServerHost {
                         Section {
                             Button("Sign In Again") { Task { await self.model.signInAgain() } }
