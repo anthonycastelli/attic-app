@@ -27,6 +27,12 @@ struct AtticApp: App {
             .windowResizability(.contentSize)
             .windowStyle(.hiddenTitleBar)
             .defaultLaunchBehavior(self.model.phase == .signedOut ? .presented : .suppressed)
+
+            Settings {
+                SettingsView()
+                    .environment(self.model)
+            }
+            .houseSettingsWindow()
         #else
             WindowGroup {
                 PhoneRootView()

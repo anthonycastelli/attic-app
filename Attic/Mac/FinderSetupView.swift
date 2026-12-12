@@ -1,5 +1,4 @@
 import AtticKit
-import ServiceManagement
 import SwiftUI
 
 /// "Add Attic to Finder": where files appear, and whether they download ahead.
@@ -10,7 +9,7 @@ struct FinderSetupView: View {
     @Environment(AppModel.self) private var model
     @AppStorage("keepDownloaded", store: AppGroup.defaults) private var keepDownloaded = false
     @AppStorage("showsMenuBarIcon") private var showsMenuBarIcon = true
-    @State private var openAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var openAtLogin = LoginItem.isEnabled
     @State private var isAdding = false
     @State private var error: String?
 
@@ -49,7 +48,7 @@ struct FinderSetupView: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 Toggle("Open Attic at login", isOn: self.$openAtLogin)
-                    .onChange(of: self.openAtLogin) { _, on in self.setOpenAtLogin(on) }
+                    .onChange(of: self.openAtLogin) { _, on in LoginItem.set(on) }
                 Toggle("Show Attic in the menu bar", isOn: self.$showsMenuBarIcon)
             }
 
@@ -69,14 +68,6 @@ struct FinderSetupView: View {
                     .keyboardShortcut(.defaultAction)
                     .disabled(self.isAdding)
             }
-        }
-    }
-
-    private func setOpenAtLogin(_ on: Bool) {
-        do {
-            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
-        } catch {
-            self.error = error.localizedDescription
         }
     }
 
