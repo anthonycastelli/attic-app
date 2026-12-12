@@ -1,0 +1,306 @@
+import AtticAPI
+import AtticKit
+import SwiftUI
+
+struct ActionProgress: View {
+    let title: String
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ProgressView().controlSize(.small)
+            Text(self.title)
+        }
+    }
+}
+
+struct ActionMessage: View {
+    let title: LocalizedStringKey
+    let message: String
+    let onDone: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(self.title).font(.headline)
+            Text(self.message).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                Button("OK", action: self.onDone).keyboardShortcut(.defaultAction)
+            }
+        }
+    }
+}
+
+/// "Private Link": a password, an expiry and who can open it, from the mockup.
+struct PrivateLinkView: View {
+    let client: AtticClient
+    let itemID: UUID
+    let onDone: () -> Void
+
+    @State private var item: ItemDTO?
+    @State private var password = PrivateLinkView.suggestedPassword()
+    @State private var days = 7
+    @State private var allowDownload = true
+    @State private var requireSignIn = false
+    @State private var isWorking = false
+    @State private var copiedPassword = false
+    @State private var error: String?
+
+    /// Three words of letters and digits: easy to read out, hard to guess.
+    static func suggestedPassword() -> String {
+        let letters = Array("abcdefghjkmnpqrstuvwxyz23456789")
+        return (0..<3).map { _ in String((0..<4).map { _ in letters.randomElement()! }) }.joined(separator: "-")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Private Link").font(.title2.bold())
+                if let item { Text(item.name).foregroundStyle(.secondary) }
+            }
+            Form {
+                HStack {
+                    TextField("Password", text: self.$password).monospaced()
+                    Button("New") { self.password = Self.suggestedPassword() }
+                }
+                Picker("Expires", selection: self.$days) {
+                    Text("Tomorrow").tag(1)
+                    Text("In 7 days").tag(7)
+                    Text("In 30 days").tag(30)
+                    Text("In 90 days").tag(90)
+                }
+                Toggle("Allow downloads", isOn: self.$allowDownload)
+                Toggle("Only people signed in to Attic", isOn: self.$requireSignIn)
+            }
+            .formStyle(.grouped)
+            Text("Attic keeps only a hash of the password, so copy it now and send it separately from the link.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let error { Text(error).foregroundStyle(.red).font(.callout) }
+            HStack {
+                Button(self.copiedPassword ? "Password Copied" : "Copy Password") {
+                    Pasteboard.copy(self.password)
+                    self.copiedPassword = true
+                }
+                Spacer()
+                Button("Cancel", role: .cancel, action: self.onDone)
+                Button("Copy Link", action: self.create)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(self.password.count < 6 || self.isWorking)
+            }
+        }
+        .task { self.item = try? await self.client.item(self.itemID) }
+    }
+
+    private func create() {
+        self.isWorking = true
+        Task {
+            defer { self.isWorking = false }
+            do {
+                let link = try await self.client.createLink(for: self.itemID, CreateShareLinkRequest(
+                    kind: .private,
+                    password: self.password,
+                    expiresInDays: self.days,
+                    requireSignIn: self.requireSignIn,
+                    allowDownload: self.allowDownload,
+                ))
+                Pasteboard.copy(link.url.absoluteString)
+                ActivityLog.record(.linkCopied, name: link.itemName)
+                self.onDone()
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+}
+
+/// "Share with…": add people to a folder, as editors or viewers.
+struct ShareWithView: View {
+    let client: AtticClient
+    let itemID: UUID
+    let onDone: () -> Void
+
+    @State private var info: SharingInfoDTO?
+    @State private var username = ""
+    @State private var role: SpaceRole = .editor
+    @State private var error: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Share with…").font(.title2.bold())
+            if let members = self.info?.members, !members.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(members, id: \.userID) { member in
+                        HStack {
+                            Text(member.displayName)
+                            Text(member.isOwner ? "Owner" : member.role == .editor ? "Editor" : "Viewer")
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            if !member.isOwner, let space = self.info?.spaceID {
+                                Button("Remove") {
+                                    Task {
+                                        try? await self.client.removeMember(member.userID, from: space)
+                                        await self.load()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            HStack {
+                TextField("Username", text: self.$username)
+                Picker("Role", selection: self.$role) {
+                    Text("Editor").tag(SpaceRole.editor)
+                    Text("Viewer").tag(SpaceRole.viewer)
+                }
+                .labelsHidden()
+                .fixedSize()
+            }
+            Text("They'll see the folder at the top of their Attic. Editors can change files; viewers can only open them.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let error { Text(error).foregroundStyle(.red).font(.callout) }
+            HStack {
+                Spacer()
+                Button("Done", action: self.onDone)
+                Button("Share") { self.share() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(self.username.isEmpty)
+            }
+        }
+        .task { await self.load() }
+    }
+
+    private func load() async {
+        self.info = try? await self.client.sharing(of: self.itemID)
+    }
+
+    private func share() {
+        Task {
+            do {
+                self.info = try await self.client.share(self.itemID, with: self.username, role: self.role)
+                self.username = ""
+                self.error = nil
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+}
+
+/// "File Info": where it is, how much space it takes here, versions, links and people.
+struct FileInfoView: View {
+    let client: AtticClient
+    let itemID: UUID
+    let onDone: () -> Void
+
+    @State private var item: ItemDTO?
+    @State private var info: SharingInfoDTO?
+    @State private var versions: [VersionDTO] = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("File Info").font(.title2.bold())
+            if let item {
+                Text(item.name).font(.headline)
+                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 6) {
+                    if item.kind == .file {
+                        GridRow { Text("File Size").foregroundStyle(.secondary); Text(item.size.formattedFileSize) }
+                        GridRow {
+                            Text("Versions").foregroundStyle(.secondary)
+                            Text(self.versions.isEmpty ? "Only this one" : "\(self.versions.count + 1) versions")
+                        }
+                    }
+                    GridRow { Text("Modified").foregroundStyle(.secondary); Text(item.modifiedAt, format: .dateTime) }
+                    GridRow {
+                        Text("Links").foregroundStyle(.secondary)
+                        Text(self.linkSummary)
+                    }
+                    if let members = self.info?.members, !members.isEmpty {
+                        GridRow {
+                            Text("Shared With").foregroundStyle(.secondary)
+                            Text(members.filter { !$0.isOwner }.map { "\($0.displayName) (\($0.role == .editor ? "Editor" : "Viewer"))" }
+                                .joined(separator: ", "))
+                        }
+                    }
+                }
+            } else {
+                ProgressView()
+            }
+            HStack {
+                Button("View on Attic") {
+                    Task {
+                        if let url = await self.client.webURL(for: self.itemID) {
+                            #if os(macOS)
+                                NSWorkspace.shared.open(url)
+                            #endif
+                        }
+                    }
+                }
+                Spacer()
+                Button("Done", action: self.onDone).keyboardShortcut(.defaultAction)
+            }
+        }
+        .task {
+            self.item = try? await self.client.item(self.itemID)
+            self.info = try? await self.client.sharing(of: self.itemID)
+            if self.item?.kind == .file { self.versions = (try? await self.client.versions(of: self.itemID)) ?? [] }
+        }
+    }
+
+    private var linkSummary: String {
+        let links = self.info?.links ?? []
+        guard let first = links.first else { return String(localized: "None") }
+        var text = links.count == 1 ? String(localized: "1 link") : String(localized: "\(links.count) links")
+        if let expires = first.expiresAt { text += " · " + String(localized: "expires \(expires.formatted(date: .abbreviated, time: .omitted))") }
+        text += " · " + String(localized: "opened \(first.downloadCount) times")
+        return text
+    }
+}
+
+/// "Version History": earlier versions, each restorable.
+struct VersionHistoryView: View {
+    let client: AtticClient
+    let itemID: UUID
+    let onDone: () -> Void
+
+    @State private var versions: [VersionDTO] = []
+    @State private var error: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Version History").font(.title2.bold())
+            if self.versions.isEmpty {
+                Text("There are no earlier versions of this file.").foregroundStyle(.secondary)
+            }
+            ForEach(self.versions, id: \.contentVersion) { version in
+                HStack {
+                    VStack(alignment: .leading) {
+                        Text(version.createdAt, format: .dateTime)
+                        Text(version.size.formattedFileSize).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Restore") {
+                        Task {
+                            do {
+                                _ = try await self.client.restoreVersion(version.contentVersion, of: self.itemID)
+                                self.onDone()
+                            } catch {
+                                self.error = error.localizedDescription
+                            }
+                        }
+                    }
+                }
+            }
+            if let error { Text(error).foregroundStyle(.red).font(.callout) }
+            HStack {
+                Text("Restoring keeps the current version in this list.").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button("Done", action: self.onDone).keyboardShortcut(.defaultAction)
+            }
+        }
+        .task { self.versions = (try? await self.client.versions(of: self.itemID)) ?? [] }
+    }
+}
