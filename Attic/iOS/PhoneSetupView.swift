@@ -30,7 +30,7 @@ struct PhoneSetupView: View {
                         } icon: { Image(systemName: "bell") }
                     }
                 } header: {
-                    Text("On this iPhone")
+                    Text("On this \(DeviceName.current)")
                 }
                 if let account = self.model.account {
                     Section {
@@ -46,7 +46,7 @@ struct PhoneSetupView: View {
             .navigationTitle("Set Up Attic")
             .safeAreaInset(edge: .top) {
                 if let name = self.model.account?.user.displayName {
-                    Text("Signed in as \(name). Choose what this iPhone does.")
+                    Text("Signed in as \(name). Choose what this \(DeviceName.current) does.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)

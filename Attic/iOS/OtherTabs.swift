@@ -160,7 +160,7 @@ struct AccountTab: View {
             .confirmationDialog("Sign out of Attic?", isPresented: self.$confirmingSignOut, titleVisibility: .visible) {
                 Button("Sign Out", role: .destructive) { Task { await self.model.signOut() } }
             } message: {
-                Text("Files you haven't opened stay on your server. Attic leaves the Files app on this iPhone.")
+                Text("Files you haven't opened stay on your server. Attic leaves the Files app on this \(DeviceName.current).")
             }
         }
     }
