@@ -31,12 +31,16 @@ struct AtticApp: App {
             Settings {
                 SettingsView()
                     .environment(self.model)
+                    .houseOnTint(Color(.brandOnAccent))
             }
             .houseSettingsWindow()
         #else
             WindowGroup {
                 PhoneRootView()
                     .environment(self.model)
+                    // Text on HouseKit's buttons: white on Dusk Indigo, Night Attic on
+                    // Lamplight in dark mode, where white wouldn't read.
+                    .houseOnTint(Color(.brandOnAccent))
                     .task { self.model.start() }
             }
         #endif
