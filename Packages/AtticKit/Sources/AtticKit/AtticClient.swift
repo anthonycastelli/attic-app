@@ -109,6 +109,63 @@ public final class AtticClient: Sendable {
         deviceName: String,
         store: AccountStore = AccountStore(),
     ) async throws -> AtticClient {
+        if let inviteCode {
+            return try await self.signIn(probe: probe, path: Endpoint.redeemInvite, store: store, body: RedeemInviteRequest(
+                code: inviteCode,
+                password: password,
+                deviceName: deviceName,
+                platform: Connection.platform,
+            ))
+        }
+        return try await self.signIn(probe: probe, path: Endpoint.login, store: store, body: LoginRequest(
+            username: username ?? "",
+            password: password,
+            deviceName: deviceName,
+            platform: Connection.platform,
+            totpCode: totpCode,
+        ))
+    }
+
+    /// Signs in with the identity token from the system's Sign in with Apple sheet. `nonce`
+    /// is the raw value whose SHA-256 the app put in the Apple request.
+    public static func signInWithApple(
+        probe: ServerProbe,
+        identityToken: String,
+        nonce: String,
+        totpCode: String? = nil,
+        deviceName: String,
+        store: AccountStore = AccountStore(),
+    ) async throws -> AtticClient {
+        try await self.signIn(probe: probe, path: Endpoint.signInWithApple, store: store, body: AppleSignInRequest(
+            identityToken: identityToken,
+            nonce: nonce,
+            deviceName: deviceName,
+            platform: Connection.platform,
+            totpCode: totpCode,
+        ))
+    }
+
+    /// Trades the code from a browser sign-in (Google) for tokens, proving with the PKCE
+    /// verifier that this app started it.
+    public static func exchangeCode(
+        probe: ServerProbe,
+        code: String,
+        codeVerifier: String,
+        totpCode: String? = nil,
+        deviceName: String,
+        store: AccountStore = AccountStore(),
+    ) async throws -> AtticClient {
+        try await self.signIn(probe: probe, path: Endpoint.exchangeCode, store: store, body: ExchangeCodeRequest(
+            code: code,
+            codeVerifier: codeVerifier,
+            deviceName: deviceName,
+            platform: Connection.platform,
+            totpCode: totpCode,
+        ))
+    }
+
+    /// Posts a sign-in request and saves the account it returns.
+    private static func signIn(probe: ServerProbe, path: String, store: AccountStore, body: some Encodable) async throws -> AtticClient {
         let trust = TrustDelegate()
         let host = probe.url.host() ?? ""
         let pin = probe.isPubliclyTrusted ? nil : (probe.info.lanCertificatePin ?? probe.observedPin)
@@ -116,25 +173,8 @@ public final class AtticClient: Sendable {
         let session = URLSession(configuration: .ephemeral, delegate: trust, delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
 
-        var request: URLRequest
-        if let inviteCode {
-            request = URLRequest(url: probe.url.appending(path: Endpoint.redeemInvite))
-            request.httpBody = try AtticJSON.makeEncoder().encode(RedeemInviteRequest(
-                code: inviteCode,
-                password: password,
-                deviceName: deviceName,
-                platform: Connection.platform,
-            ))
-        } else {
-            request = URLRequest(url: probe.url.appending(path: Endpoint.login))
-            request.httpBody = try AtticJSON.makeEncoder().encode(LoginRequest(
-                username: username ?? "",
-                password: password,
-                deviceName: deviceName,
-                platform: Connection.platform,
-                totpCode: totpCode,
-            ))
-        }
+        var request = URLRequest(url: probe.url.appending(path: path))
+        request.httpBody = try AtticJSON.makeEncoder().encode(body)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let (data, response) = try await session.data(for: request)
@@ -290,6 +330,27 @@ public final class AtticClient: Sendable {
             try? self.store.save(account)
         }
         return user
+    }
+
+    // MARK: Google and Apple
+
+    /// The Google and Apple accounts connected to this one.
+    public func identities() async throws -> [IdentityDTO] {
+        try await self.get([IdentityDTO].self, Endpoint.myIdentities)
+    }
+
+    public func linkApple(identityToken: String, nonce: String) async throws -> IdentityDTO {
+        try await self.call("POST", Endpoint.linkApple, body: LinkAppleRequest(identityToken: identityToken, nonce: nonce))
+    }
+
+    /// An address to open in a browser sheet that connects a Google account.
+    public func googleLinkStart() async throws -> URL {
+        let start: BrowserSignInStart = try await self.call("POST", Endpoint.linkGoogleStart, body: String?.none)
+        return start.url
+    }
+
+    public func removeIdentity(_ id: UUID) async throws {
+        try await self.send("DELETE", Endpoint.myIdentity(id))
     }
 
     public func devices() async throws -> [DeviceDTO] {
