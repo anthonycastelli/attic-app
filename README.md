@@ -55,6 +55,4 @@ Server Address**, type `http://127.0.0.1:8080`, and sign in as `alex` with
 | `Attic/iOS/` | Welcome, setup and the Files, Shared, Activity and Account tabs |
 | `AtticFileProvider/` | The File Provider extension (Finder and Files) |
 | `AtticFileProviderUI/` | Finder actions: links, sharing, file info, version history |
-| `Packages/AtticKit/` | The client, Keychain and account storage, Finder action list |
-| `Packages/AtticUI/` | Shared views such as the quota bar |
-| `Packages/AtticSampleData/` | Sample data for previews and tests |
+| `Packages/AtticKit/` | Three libraries: `AtticKit` (the client, Keychain and account storage, Finder action list), `AtticUI` (shared views such as the quota bar) and `AtticSampleData` (previews and tests) |
