@@ -30,6 +30,25 @@
 		<string>com.apple.fileprovider-nonui</string>
 		<key>NSExtensionPrincipalClass</key>
 		<string>$(PRODUCT_MODULE_NAME).FileProviderExtension</string>
+		<key>NSFileProviderDecorations</key>
+		<array>
+			<dict>
+				<key>Category</key>
+				<string>Sharing</string>
+				<key>Identifier</key>
+				<string>com.anthony.Attic.FileProvider.shared</string>
+				<key>Label</key>
+				<string>Shared</string>
+			</dict>
+			<dict>
+				<key>Category</key>
+				<string>Sharing</string>
+				<key>Identifier</key>
+				<string>com.anthony.Attic.FileProvider.link</string>
+				<key>Label</key>
+				<string>Link</string>
+			</dict>
+		</array>
 	</dict>
 </dict>
 </plist>

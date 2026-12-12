@@ -1,0 +1,51 @@
+import Foundation
+
+/// The right-click actions Attic adds in Finder, and which ones the person has chosen to
+/// show (Settings › Finder). Copy Attic Link is always shown.
+public enum FinderAction: String, CaseIterable, Sendable, Identifiable {
+    case copyLink = "com.anthony.Attic.action.copyLink"
+    case privateLink = "com.anthony.Attic.action.privateLink"
+    case shareWith = "com.anthony.Attic.action.shareWith"
+    case viewOnAttic = "com.anthony.Attic.action.viewOnAttic"
+    case fileInfo = "com.anthony.Attic.action.fileInfo"
+    case versionHistory = "com.anthony.Attic.action.versionHistory"
+
+    public var id: String { self.rawValue }
+
+    /// The key an item's `userInfo` carries, so the menu's activation rule can read it.
+    public var userInfoKey: String {
+        switch self {
+        case .copyLink: "showCopyLink"
+        case .privateLink: "showPrivateLink"
+        case .shareWith: "showShareWith"
+        case .viewOnAttic: "showViewOnAttic"
+        case .fileInfo: "showFileInfo"
+        case .versionHistory: "showVersionHistory"
+        }
+    }
+
+    public var isAlwaysShown: Bool { self == .copyLink }
+
+    public var title: String {
+        switch self {
+        case .copyLink: String(localized: "Copy Attic Link")
+        case .privateLink: String(localized: "Copy Private Link…")
+        case .shareWith: String(localized: "Share with…")
+        case .viewOnAttic: String(localized: "View on Attic")
+        case .fileInfo: String(localized: "File Info…")
+        case .versionHistory: String(localized: "Version History…")
+        }
+    }
+
+    /// Version History is off by default: it stays in File Info and on the web.
+    public var isShownByDefault: Bool { self != .versionHistory }
+
+    public func isShown(defaults: UserDefaults = AppGroup.defaults) -> Bool {
+        if self.isAlwaysShown { return true }
+        return defaults.object(forKey: "finder.\(self.userInfoKey)") as? Bool ?? self.isShownByDefault
+    }
+
+    public func setShown(_ shown: Bool, defaults: UserDefaults = AppGroup.defaults) {
+        defaults.set(shown, forKey: "finder.\(self.userInfoKey)")
+    }
+}

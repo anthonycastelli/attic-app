@@ -3,26 +3,10 @@ import AtticKit
 import FileProvider
 import UniformTypeIdentifiers
 
-/// Maps between server item IDs and the identifiers the File Provider uses: the person's
-/// top folder is the root container; everything else is its UUID.
-struct Identifiers: Sendable {
-    let rootID: UUID
-
-    func identifier(for id: UUID) -> NSFileProviderItemIdentifier {
-        id == self.rootID ? .rootContainer : NSFileProviderItemIdentifier(id.uuidString)
-    }
-
-    func id(for identifier: NSFileProviderItemIdentifier) -> UUID? {
-        switch identifier {
-        case .rootContainer: self.rootID
-        case .trashContainer, .workingSet: nil
-        default: UUID(uuidString: identifier.rawValue)
-        }
-    }
-}
+typealias Identifiers = ItemIdentifiers
 
 /// One server item as Finder and the Files app see it.
-final class FileProviderItem: NSObject, NSFileProviderItem {
+final class FileProviderItem: NSObject, NSFileProviderItem, NSFileProviderItemDecorating {
     let dto: ItemDTO
     let identifiers: Identifiers
 
@@ -82,9 +66,26 @@ final class FileProviderItem: NSObject, NSFileProviderItem {
         #endif
     }
 
-    /// Read by the Finder badges and the right-click menu.
+    /// Read by the Finder badges and the right-click menu's activation rules.
     var userInfo: [AnyHashable: Any]? {
-        ["isShared": self.dto.isShared, "hasLink": self.dto.hasActiveLink, "spaceID": self.dto.spaceID.uuidString]
+        var info: [AnyHashable: Any] = [
+            "isShared": self.dto.isShared,
+            "hasLink": self.dto.hasActiveLink,
+            "canShare": self.dto.capabilities.canShare,
+            "isFolder": self.dto.kind == .folder,
+        ]
+        for action in FinderAction.allCases {
+            info[action.userInfoKey] = action.isShown()
+        }
+        return info
+    }
+
+    /// The badges: a shared folder shows its people; an item with a link shows a link.
+    var decorations: [NSFileProviderItemDecorationIdentifier]? {
+        var decorations: [NSFileProviderItemDecorationIdentifier] = []
+        if self.dto.isShared { decorations.append(Decoration.shared) }
+        if self.dto.hasActiveLink { decorations.append(Decoration.link) }
+        return decorations
     }
 }
 
@@ -98,4 +99,10 @@ enum ItemVersion {
         guard data.count == 8 else { return nil }
         return data.withUnsafeBytes { Int64(bigEndian: $0.loadUnaligned(as: Int64.self)) }
     }
+}
+
+/// Must match `NSFileProviderDecorations` in the extension's Info.plist.
+enum Decoration {
+    static let shared = NSFileProviderItemDecorationIdentifier("com.anthony.Attic.FileProvider.shared")
+    static let link = NSFileProviderItemDecorationIdentifier("com.anthony.Attic.FileProvider.link")
 }
