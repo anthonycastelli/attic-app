@@ -53,6 +53,13 @@ public extension AtticClient {
         try await self.get([UserDTO].self, Endpoint.adminUsers)
     }
 
+    /// Sets someone's password for them, for when they've forgotten it.
+    @discardableResult
+    func adminSetPassword(of id: UUID, to password: String, signOutDevices: Bool) async throws -> UserDTO {
+        try await self.call("POST", Endpoint.adminSetPassword(id),
+                            body: AdminSetPasswordRequest(password: password, signOutDevices: signOutDevices))
+    }
+
     func adminCreateUser(_ request: AdminCreateUserRequest) async throws -> AdminCreatedUser {
         try await self.call("POST", Endpoint.adminUsers, body: request)
     }
