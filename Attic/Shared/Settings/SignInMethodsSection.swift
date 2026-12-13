@@ -33,11 +33,11 @@ struct SignInMethodsSection: View {
                 AppleSignInButton(label: .continue, onRequest: { self.appleNonce = ProviderSignIn.prepare($0) }) { result in
                     Task { await self.linkApple(result) }
                 }
-                .frame(maxWidth: 280)
+                .frame(maxWidth: Self.buttonWidth)
             }
             if self.canConnect(.google) {
                 GoogleSignInButton(title: "Connect Google") { Task { await self.linkGoogle() } }
-                    .frame(maxWidth: 280)
+                    .frame(maxWidth: Self.buttonWidth)
             }
             if let error {
                 Text(error).foregroundStyle(.red).font(.callout)
@@ -58,6 +58,13 @@ struct SignInMethodsSection: View {
             Text("You won't be able to sign in with it until you connect it again.")
         }
     }
+
+    /// Full width in an iPhone list, like every other row; a button's width on a Mac.
+    #if os(iOS)
+        static let buttonWidth: CGFloat = .infinity
+    #else
+        static let buttonWidth: CGFloat = 280
+    #endif
 
     private func canConnect(_ provider: SignInProvider) -> Bool {
         guard self.info?.signInProviders?.contains(provider) == true,

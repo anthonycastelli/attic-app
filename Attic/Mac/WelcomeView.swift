@@ -15,33 +15,45 @@ struct WelcomeView: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismissWindow) private var dismissWindow
-    @State private var step: Step = .connect
-    @State private var signIn = SignInModel()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Which way the last step went, so the next one slides in from that side.
+    @State private var goingBack = false
+    @State private var step: Step
+    @State private var signIn: SignInModel
+
+    init(step: Step = .connect, signIn: SignInModel = SignInModel()) {
+        self._step = State(initialValue: step)
+        self._signIn = State(initialValue: signIn)
+    }
 
     var body: some View {
-        Group {
+        ZStack {
             switch self.step {
             case .connect:
-                ConnectView(signIn: self.signIn) { self.step = .signIn }
+                ConnectView(signIn: self.signIn) { self.go(to: .signIn) }
+                    .transition(self.transition)
             case .signIn:
                 SignInView(signIn: self.signIn) {
-                    self.step = .connect
+                    self.go(to: .connect, back: true)
                 } onSignedIn: { client in
                     await self.model.signedIn(client)
-                    self.step = .network
+                    self.go(to: .network)
                 }
+                .transition(self.transition)
             case .network:
                 NetworkAccessView {
-                    self.step = .signIn
+                    self.go(to: .signIn, back: true)
                 } onContinue: {
-                    self.step = .finder
+                    self.go(to: .finder)
                 }
+                .transition(self.transition)
             case .finder:
                 FinderSetupView {
-                    self.step = .network
+                    self.go(to: .network, back: true)
                 } onFinish: {
                     self.dismissWindow(id: WindowID.welcome)
                 }
+                .transition(self.transition)
             }
         }
         .frame(width: 520)
@@ -51,12 +63,28 @@ struct WelcomeView: View {
         }
         .onOpenURL { url in
             // attic://join?server=…&code=… from an invite. (attic://auth goes to the browser sheet.)
-            guard InviteLink(url: url) != nil else { return }
+            guard ServerDiscovery.invite(from: url.absoluteString) != nil else { return }
             self.signIn.addressText = url.absoluteString
             Task {
-                if await self.signIn.connectToTypedAddress() { self.step = .signIn }
+                if await self.signIn.connectToTypedAddress() { self.go(to: .signIn) }
             }
         }
+    }
+
+    /// Continue slides the next step in from the trailing edge, Back from the leading one,
+    /// like the system's setup assistants. With Reduce Motion it's a plain cross-fade.
+    private var transition: AnyTransition {
+        if self.reduceMotion { return .opacity }
+        let edge: Edge = self.goingBack ? .leading : .trailing
+        return .asymmetric(
+            insertion: .move(edge: edge).combined(with: .opacity),
+            removal: .move(edge: edge == .leading ? .trailing : .leading).combined(with: .opacity),
+        )
+    }
+
+    private func go(to step: Step, back: Bool = false) {
+        self.goingBack = back
+        withAnimation(.spring(duration: 0.35, bounce: 0)) { self.step = step }
     }
 }
 
@@ -68,6 +96,7 @@ struct ConnectView: View {
     @State private var discovery = ServerDiscovery()
     @State private var selection: UUID?
     @State private var typingAddress = false
+    @FocusState private var addressFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -109,32 +138,46 @@ struct ConnectView: View {
                         } label: {
                             ServerRow(probe: probe, isSelected: self.selection == probe.info.serverID)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(HoverRowButtonStyle())
+                        .transition(.opacity)
                     }
                     Divider().padding(.vertical, 4)
                     Button {
                         self.selection = nil
-                        self.typingAddress = true
+                        withAnimation(.spring(duration: 0.3, bounce: 0)) { self.typingAddress = true }
+                        // Once the field is on screen.
+                        Task { self.addressFocused = true }
                     } label: {
-                        Label("Connect to Another Server…", systemImage: "plus")
+                        Label("Connect to Another Server or Invite Link", systemImage: "plus")
                             .padding(8)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(HoverRowButtonStyle())
                     if self.typingAddress {
-                        TextField("Enter an address like attic.example.com", text: self.$signIn.addressText)
+                        TextField("Address or invite link", text: self.$signIn.addressText,
+                                  prompt: Text("attic.example.com, or an invite link"))
                             .textFieldStyle(.roundedBorder)
+                            .labelsHidden()
+                            .focused(self.$addressFocused)
                             .onSubmit { self.continueTapped() }
                             .padding([.horizontal, .bottom], 8)
+                            .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                 }
+                .animation(.spring(duration: 0.35, bounce: 0), value: self.discovery.found.map(\.info.serverID))
             } label: {
                 Text("On This Network")
             }
 
             if let error = self.signIn.error {
-                Text(error).foregroundStyle(.red).font(.callout)
+                Label(error, systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.red)
+                    .font(.callout)
+            } else if self.typingAddress, ServerDiscovery.invite(from: self.signIn.addressText) != nil {
+                Label("Invite link. You'll choose a password next.", systemImage: "envelope.open")
+                    .foregroundStyle(.secondary)
+                    .font(.callout)
             }
 
             HStack {
@@ -182,5 +225,29 @@ struct ServerRow: View {
         .padding(8)
         .background(self.isSelected ? Color.accentColor.opacity(0.12) : .clear, in: .rect(cornerRadius: 8))
         .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(self.isSelected ? .isSelected : [])
+    }
+}
+
+/// A row-sized plain button with the hover and press tints of a Mac list row.
+struct HoverRowButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HoverRow(configuration: configuration)
+    }
+
+    private struct HoverRow: View {
+        let configuration: Configuration
+        @State private var isHovered = false
+
+        var body: some View {
+            self.configuration.label
+                .background(
+                    Color.primary.opacity(self.configuration.isPressed ? 0.1 : self.isHovered ? 0.05 : 0),
+                    in: .rect(cornerRadius: 8),
+                )
+                .onHover { self.isHovered = $0 }
+                .animation(.easeOut(duration: 0.12), value: self.isHovered)
+        }
     }
 }

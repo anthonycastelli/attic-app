@@ -39,7 +39,12 @@ final class ServerDiscovery {
 
     private func add(_ probe: ServerProbe) {
         guard !self.found.contains(where: { $0.info.serverID == probe.info.serverID }) else { return }
-        self.found.append(probe)
+        // By name, like Finder's Network list, so the order is the same on every launch
+        // whichever server answers first.
+        let index = self.found.firstIndex {
+            probe.info.name.localizedStandardCompare($0.info.name) == .orderedAscending
+        } ?? self.found.endIndex
+        self.found.insert(probe, at: index)
     }
 
     private func browse() async {
@@ -103,10 +108,24 @@ final class ServerDiscovery {
     static func url(from text: String) -> URL? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
-        if let invite = URL(string: trimmed).flatMap(InviteLink.init(url:)) { return invite.server }
+        if let invite = self.invite(from: trimmed) { return invite.server }
         let withScheme = trimmed.contains("://") ? trimmed : "https://\(trimmed)"
-        guard let url = URL(string: withScheme), url.host() != nil else { return nil }
+        guard let url = Self.lowercasingScheme(URL(string: withScheme)), url.host() != nil else { return nil }
         return url
+    }
+
+    /// An invite in either form: `https://server/join/CODE` (the web page an admin sends)
+    /// or `attic://join?server=…&code=…` (the QR code). Typed or pasted text can arrive as
+    /// "Http://…" from autocapitalization, which `InviteLink` would miss.
+    static func invite(from text: String) -> InviteLink? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return Self.lowercasingScheme(URL(string: trimmed)).flatMap(InviteLink.init(url:))
+    }
+
+    private static func lowercasingScheme(_ url: URL?) -> URL? {
+        guard let url, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        components.scheme = components.scheme?.lowercased()
+        return components.url ?? url
     }
 }
 

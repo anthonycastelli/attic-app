@@ -76,10 +76,15 @@ final class SignInModel {
         return nil
     }
 
+    /// A server picked from the list: a plain sign-in, whatever invite came before.
     func connect(to probe: ServerProbe) {
         self.probe = probe
+        self.inviteCode = nil
         self.error = nil
     }
+
+    /// The server's name for headings, such as "Join Smith Family Attic".
+    var serverName: String { self.probe?.info.name ?? self.serverHost }
 
     /// Looks up a typed address or invite link.
     func connectToTypedAddress() async -> Bool {
@@ -87,9 +92,8 @@ final class SignInModel {
             self.error = String(localized: "Enter an address like attic.example.com.")
             return false
         }
-        if let invite = URL(string: self.addressText.trimmingCharacters(in: .whitespaces)).flatMap(InviteLink.init(url:)) {
-            self.inviteCode = invite.code
-        }
+        // An invite fills in the code; a plain address clears one left from before.
+        self.inviteCode = ServerDiscovery.invite(from: self.addressText)?.code
         self.isWorking = true
         defer { self.isWorking = false }
         do {

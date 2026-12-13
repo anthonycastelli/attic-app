@@ -118,11 +118,15 @@ struct FolderView: View {
     @State private var query = ""
     @State private var preview: URL?
     @State private var sharing: ItemDTO?
+    /// The item whose name is being edited in place, as Files does for Rename and New Folder.
     @State private var renaming: ItemDTO?
     @State private var newName = ""
-    @State private var creatingFolder = false
+    /// The whole name is selected when editing starts, so typing replaces it.
+    @State private var nameSelection: TextSelection?
+    @FocusState private var nameFocused: Bool
     @State private var importing = false
     @State private var downloading: UUID?
+    @State private var recents: [ActivityLog.Entry] = []
 
     init(folderID: UUID, title: String, showsRecents: Bool = false, isSearch: Bool = false) {
         self.folderID = folderID
@@ -171,7 +175,7 @@ struct FolderView: View {
 
     private var folderList: some View {
         List {
-            if self.showsRecents { RecentsSection(open: self.open) }
+            if self.showsRecents, !self.recents.isEmpty { RecentsSection(entries: self.recents) }
             if !self.folder.uploads.isEmpty {
                 Section("Uploading") {
                     ForEach(self.folder.uploads.sorted { $0.key < $1.key }, id: \.key) { name, fraction in
@@ -194,32 +198,24 @@ struct FolderView: View {
         }
         .navigationTitle(self.title)
         .refreshable { await self.folder.load(self.model.client) }
-        .task { await self.folder.load(self.model.client) }
+        .task {
+            if self.showsRecents { self.recents = ActivityLog.entries().filter { $0.kind != .linkCopied } }
+            await self.folder.load(self.model.client)
+        }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button("Upload Files…", systemImage: "square.and.arrow.up") { self.importing = true }
                     Button("New Folder", systemImage: "folder.badge.plus") {
-                        self.newName = ""
-                        self.creatingFolder = true
+                        Task { await self.createFolder() }
                     }
                 } label: {
-                    Image(systemName: "plus")
+                    Label("Add", systemImage: "plus")
                 }
             }
         }
         .fileImporter(isPresented: self.$importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             if case let .success(urls) = result { Task { await self.folder.upload(urls, self.model.client) } }
-        }
-        .alert("New Folder", isPresented: self.$creatingFolder) {
-            TextField("Name", text: self.$newName)
-            Button("Cancel", role: .cancel) {}
-            Button("Create") {
-                Task {
-                    _ = try? await self.model.client?.createFolder(named: self.newName, in: self.folderID)
-                    await self.folder.load(self.model.client)
-                }
-            }
         }
     }
 
@@ -230,16 +226,9 @@ struct FolderView: View {
         .sheet(item: self.$sharing) { item in
             ShareLinkSheet(item: item)
         }
-        .alert("Rename", isPresented: Binding(get: { self.renaming != nil }, set: { if !$0 { self.renaming = nil } })) {
-            TextField("Name", text: self.$newName)
-            Button("Cancel", role: .cancel) {}
-            Button("Rename") {
-                guard let item = self.renaming else { return }
-                Task {
-                    _ = try? await self.model.client?.update(item.id, UpdateItemRequest(name: self.newName, baseMetadataVersion: item.metadataVersion))
-                    await self.refresh()
-                }
-            }
+        // Leaving the name field (tapping elsewhere, scrolling the keyboard away) keeps the name.
+        .onChange(of: self.nameFocused) { _, focused in
+            if !focused, self.renaming != nil { Task { await self.commitRename() } }
         }
         .alert(self.folder.needsSignIn ? "Sign In Again" : "Something went wrong",
                isPresented: Binding(get: { self.folder.error != nil }, set: { if !$0 { self.folder.error = nil } })) {
@@ -256,6 +245,17 @@ struct FolderView: View {
 
     @ViewBuilder
     private func row(_ item: ItemDTO) -> some View {
+        if self.renaming?.id == item.id {
+            ItemRow(item: item, isDownloading: false, editingName: self.$newName, selection: self.$nameSelection, focus: self.$nameFocused) {
+                Task { await self.commitRename() }
+            }
+        } else {
+            self.plainRow(item)
+        }
+    }
+
+    @ViewBuilder
+    private func plainRow(_ item: ItemDTO) -> some View {
         Group {
             if item.kind == .folder {
                 NavigationLink {
@@ -295,13 +295,63 @@ struct FolderView: View {
             Button("Share…", systemImage: "person.badge.plus") { self.sharing = item }
         }
         if item.capabilities.canRename {
-            Button("Rename", systemImage: "pencil") {
-                self.newName = item.name
-                self.renaming = item
-            }
+            Button("Rename", systemImage: "pencil") { self.startRenaming(item) }
         }
         if item.capabilities.canDelete {
             Button("Delete", systemImage: "trash", role: .destructive) { self.delete(item) }
+        }
+    }
+
+    private func startRenaming(_ item: ItemDTO) {
+        self.newName = item.name
+        // Files selects the name up to the extension, so typing keeps ".pdf".
+        let ext = (item.name as NSString).pathExtension
+        let end = item.kind == .file && !ext.isEmpty
+            ? item.name.index(item.name.endIndex, offsetBy: -(ext.count + 1))
+            : item.name.endIndex
+        self.nameSelection = TextSelection(range: item.name.startIndex ..< end)
+        self.renaming = item
+        // After the context menu has closed, or the field can't take focus.
+        Task {
+            try? await Task.sleep(for: .milliseconds(350))
+            self.nameFocused = true
+        }
+    }
+
+    /// Saves the edited name. An empty or unchanged name keeps the old one.
+    private func commitRename() async {
+        guard let item = self.renaming else { return }
+        self.renaming = nil
+        self.nameFocused = false
+        let name = self.newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name != item.name else { return }
+        do {
+            _ = try await self.model.client?.update(item.id, UpdateItemRequest(name: name, baseMetadataVersion: item.metadataVersion))
+        } catch {
+            self.folder.error = error.localizedDescription
+        }
+        await self.refresh()
+    }
+
+    /// Like Files: an "untitled folder" appears at once with its name ready to type over.
+    private func createFolder() async {
+        guard let client = self.model.client else { return }
+        let taken = Set(self.folder.items.map { $0.name.lowercased() })
+        let base = String(localized: "untitled folder")
+        var name = base
+        var number = 2
+        while taken.contains(name.lowercased()) {
+            name = "\(base) \(number)"
+            number += 1
+        }
+        do {
+            let created = try await client.createFolder(named: name, in: self.folderID)
+            withAnimation(.snappy) {
+                self.folder.items.insert(created, at: self.folder.items.firstIndex { $0.kind != .folder || $0.name.lowercased() > name.lowercased() } ?? self.folder.items.endIndex)
+            }
+            self.startRenaming(created)
+        } catch {
+            self.folder.error = error.localizedDescription
         }
     }
 
@@ -350,6 +400,11 @@ struct FolderView: View {
 struct ItemRow: View {
     let item: ItemDTO
     let isDownloading: Bool
+    /// Set while the name is edited in place.
+    var editingName: Binding<String>?
+    var selection: Binding<TextSelection?>?
+    var focus: FocusState<Bool>.Binding?
+    var onCommit: () -> Void = {}
 
     var body: some View {
         HStack(spacing: 12) {
@@ -357,8 +412,17 @@ struct ItemRow: View {
                 .font(.title2)
                 .foregroundStyle(self.item.kind == .folder ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                 .frame(width: 34)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(self.item.name).lineLimit(1)
+                if let editingName, let focus {
+                    TextField("Name", text: editingName, selection: self.selection ?? .constant(nil))
+                        .focused(focus)
+                        .submitLabel(.done)
+                        .autocorrectionDisabled()
+                        .onSubmit(self.onCommit)
+                } else {
+                    Text(self.item.name).lineLimit(1).truncationMode(.middle)
+                }
                 Text(self.detail).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
@@ -368,8 +432,13 @@ struct ItemRow: View {
     }
 
     private var symbol: String {
-        if self.item.kind == .folder { return self.item.isShared ? "folder.badge.person.crop" : "folder.fill" }
-        let ext = (self.item.name as NSString).pathExtension.lowercased()
+        if self.item.kind == .folder { return self.item.isShared ? "folder.fill.badge.person.crop" : "folder.fill" }
+        return Self.symbol(forFileNamed: self.item.name)
+    }
+
+    /// The SF Symbol for a file, from its name's extension.
+    static func symbol(forFileNamed name: String) -> String {
+        let ext = (name as NSString).pathExtension.lowercased()
         guard let type = UTType(filenameExtension: ext) else { return "doc" }
         if type.conforms(to: .image) { return "photo" }
         if type.conforms(to: .movie) { return "film" }
@@ -393,30 +462,33 @@ struct ItemRow: View {
 
 /// The last few files opened or added on this iPhone.
 struct RecentsSection: View {
-    let open: (ItemDTO) -> Void
-    @State private var entries: [ActivityLog.Entry] = []
+    let entries: [ActivityLog.Entry]
 
     var body: some View {
-        if !self.entries.isEmpty {
-            Section("Recents") {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 12) {
-                        ForEach(self.entries.prefix(8)) { entry in
-                            VStack(spacing: 6) {
-                                Image(systemName: "doc")
-                                    .font(.title)
-                                    .frame(width: 64, height: 64)
-                                    .background(.background.secondary, in: .rect(cornerRadius: 12))
-                                Text(entry.name).font(.caption).lineLimit(1).frame(width: 76)
-                            }
+        Section("Recents") {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 12) {
+                    ForEach(self.entries.prefix(8)) { entry in
+                        VStack(spacing: 6) {
+                            Image(systemName: ItemRow.symbol(forFileNamed: entry.name))
+                                .font(.title)
+                                .foregroundStyle(.secondary)
+                                .frame(width: 64, height: 64)
+                                .background(.background.secondary, in: .rect(cornerRadius: 12))
+                            Text(entry.name)
+                                .font(.caption)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.center)
+                                .truncationMode(.middle)
+                                .frame(width: 76)
                         }
+                        .accessibilityElement(children: .combine)
                     }
                 }
+                .padding(.vertical, 4)
             }
-            .task { self.entries = ActivityLog.entries().filter { $0.kind != .linkCopied } }
-        } else {
-            Color.clear.frame(height: 0).listRowBackground(Color.clear)
-                .task { self.entries = ActivityLog.entries().filter { $0.kind != .linkCopied } }
+            .scrollClipDisabled()
         }
     }
 }
+

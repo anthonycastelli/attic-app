@@ -69,6 +69,12 @@ public extension AtticClient {
         try await self.call("POST", Endpoint.adminUsers, body: request)
     }
 
+    /// A new one-time invite for someone, replacing the old one: for a lost invite, or to
+    /// let someone choose a new password. The link is the web Join page.
+    func adminResetInvite(of id: UUID) async throws -> AdminInvite {
+        try await self.call("POST", Endpoint.adminResetInvite(id))
+    }
+
     func adminUpdateUser(_ id: UUID, _ request: AdminUpdateUserRequest) async throws -> UserDTO {
         try await self.call("PATCH", Endpoint.adminUser(id), body: request)
     }
@@ -87,5 +93,17 @@ public extension AtticClient {
 
     func adminLinks() async throws -> [ShareLinkDTO] {
         try await self.get([ShareLinkDTO].self, Endpoint.adminLinks)
+    }
+}
+
+/// What `POST /admin/users/:id/invite` returns.
+public struct AdminInvite: Codable, Sendable, Hashable {
+    public var inviteCode: String
+    /// The web Join page, `https://server/join/<code>`.
+    public var inviteURL: URL
+
+    public init(inviteCode: String, inviteURL: URL) {
+        self.inviteCode = inviteCode
+        self.inviteURL = inviteURL
     }
 }

@@ -8,49 +8,101 @@ struct SharedTab: View {
     @Environment(AppModel.self) private var model
     @State private var folders: [ItemDTO] = []
     @State private var links: [ShareLinkDTO] = []
+    @State private var hasLoaded = false
+    @State private var error: String?
+    @State private var copiedLink: UUID?
 
     var body: some View {
         NavigationStack {
             List {
-                Section("Shared folders") {
-                    if self.folders.isEmpty { Text("No shared folders yet.").foregroundStyle(.secondary) }
-                    ForEach(self.folders) { folder in
-                        NavigationLink {
-                            FolderView(folderID: folder.id, title: folder.name)
-                        } label: {
-                            ItemRow(item: folder, isDownloading: false)
+                if !self.folders.isEmpty {
+                    Section("Shared Folders") {
+                        ForEach(self.folders) { folder in
+                            NavigationLink {
+                                FolderView(folderID: folder.id, title: folder.name)
+                            } label: {
+                                ItemRow(item: folder, isDownloading: false)
+                            }
                         }
                     }
                 }
-                Section("Your links") {
-                    if self.links.isEmpty { Text("No active links.").foregroundStyle(.secondary) }
-                    ForEach(self.links) { link in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(link.itemName)
-                            Text(Self.summary(link)).font(.caption).foregroundStyle(.secondary)
-                        }
-                        .swipeActions {
-                            Button("Turn Off", role: .destructive) {
-                                Task {
-                                    try? await self.model.client?.revokeLink(link.id)
-                                    await self.load()
-                                }
+                if !self.links.isEmpty {
+                    Section {
+                        ForEach(self.links) { link in
+                            // Tapping a link offers what you'd do with it, like a Mail address.
+                            Menu {
+                                self.actions(for: link)
+                            } label: {
+                                LinkRow(link: link, isCopied: self.copiedLink == link.id)
                             }
-                            Button("Copy") { UIPasteboard.general.url = link.url }.tint(.accentColor)
+                            .buttonStyle(.plain)
+                            .contextMenu { self.actions(for: link) }
+                            .swipeActions {
+                                Button("Turn Off", systemImage: "link.badge.minus", role: .destructive) {
+                                    Task { await self.turnOff(link) }
+                                }
+                                Button("Copy", systemImage: "document.on.document") { self.copy(link) }
+                                    .tint(.accentColor)
+                            }
                         }
+                    } header: {
+                        Text("Your Links")
+                    } footer: {
+                        Text("Anyone with a link can open it until it expires or you turn it off.")
                     }
+                }
+            }
+            .overlay {
+                if self.hasLoaded, self.folders.isEmpty, self.links.isEmpty {
+                    ContentUnavailableView("Nothing Shared Yet", systemImage: "person.2",
+                                           description: Text("Folders you share with family, and links you send, show up here."))
                 }
             }
             .navigationTitle("Shared")
             .refreshable { await self.load() }
             .task { await self.load() }
+            .alert("Couldn't Turn Off the Link", isPresented: Binding(get: { self.error != nil }, set: { if !$0 { self.error = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(self.error ?? "")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func actions(for link: ShareLinkDTO) -> some View {
+        Button("Copy Link", systemImage: "document.on.document") { self.copy(link) }
+        ShareLink(item: link.url) { Label("Share…", systemImage: "square.and.arrow.up") }
+        Divider()
+        Button("Turn Off Link", systemImage: "link.badge.minus", role: .destructive) {
+            Task { await self.turnOff(link) }
+        }
+    }
+
+    private func copy(_ link: ShareLinkDTO) {
+        UIPasteboard.general.url = link.url
+        withAnimation(.snappy) { self.copiedLink = link.id }
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            if self.copiedLink == link.id { withAnimation(.snappy) { self.copiedLink = nil } }
+        }
+    }
+
+    private func turnOff(_ link: ShareLinkDTO) async {
+        do {
+            try await self.model.client?.revokeLink(link.id)
+            withAnimation { self.links.removeAll { $0.id == link.id } }
+        } catch {
+            self.error = error.localizedDescription
         }
     }
 
     static func summary(_ link: ShareLinkDTO) -> String {
         var parts = [link.kind == .private ? String(localized: "Password") : String(localized: "Anyone with the link")]
         if let expires = link.expiresAt { parts.append(String(localized: "expires \(expires.formatted(date: .abbreviated, time: .omitted))")) }
-        parts.append(String(localized: "opened \(link.downloadCount) times"))
+        parts.append(link.downloadCount == 0
+            ? String(localized: "not opened yet")
+            : String(AttributedString(localized: "opened ^[\(link.downloadCount) time](inflect: true)").characters))
         return parts.joined(separator: " · ")
     }
 
@@ -58,6 +110,36 @@ struct SharedTab: View {
         guard let client = self.model.client, let root = self.model.account?.rootItemID else { return }
         self.folders = ((try? await client.children(of: root).items) ?? []).filter { $0.isShared && $0.kind == .folder }
         self.links = (try? await client.myLinks()) ?? []
+        self.hasLoaded = true
+    }
+}
+
+/// One link in Shared › Your Links: what it opens, who can open it, and a check once copied.
+struct LinkRow: View {
+    let link: ShareLinkDTO
+    let isCopied: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: self.link.kind == .private ? "lock.fill" : "link")
+                .font(.title3)
+                .foregroundStyle(.tint)
+                .frame(width: 34)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(self.link.itemName).foregroundStyle(.primary).lineLimit(1)
+                Text(SharedTab.summary(self.link)).font(.caption).foregroundStyle(.secondary)
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if self.isCopied {
+                Label("Copied", systemImage: "checkmark")
+                    .labelStyle(.iconOnly)
+                    .foregroundStyle(.tint)
+                    .transition(.scale.combined(with: .opacity))
+            }
+        }
+        .contentShape(.rect)
     }
 }
 
@@ -117,8 +199,24 @@ struct AccountTab: View {
         NavigationStack {
             Form {
                 if let account = self.model.account {
-                    Section(account.serverName) {
-                        LabeledContent("Signed in as", value: account.user.displayName)
+                    // Who and where, first, as Apple's Settings opens on the person.
+                    Section {
+                        HStack(spacing: 14) {
+                            Text(Initials.of(account.user.displayName))
+                                .font(.title2.weight(.semibold))
+                                .foregroundStyle(.tint)
+                                .frame(width: 56, height: 56)
+                                .background(.tint.opacity(0.15), in: .circle)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(account.user.displayName).font(.title3.weight(.semibold))
+                                Text("\(account.user.username) · \(account.serverName)")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                        .accessibilityElement(children: .combine)
                         QuotaBar(user: account.user)
                     }
                     if self.model.differentServerHost == nil {
@@ -152,9 +250,13 @@ struct AccountTab: View {
                     }
                     if account.user.role.isAdmin {
                         Section {
-                            NavigationLink("Admin") {
+                            NavigationLink {
                                 Form { AdminSettings() }.navigationTitle("Admin")
+                            } label: {
+                                Label("People and Storage", systemImage: "person.2.badge.gearshape")
                             }
+                        } header: {
+                            Text("Admin")
                         }
                     }
                 }

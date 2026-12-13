@@ -39,6 +39,18 @@ final class AppModel {
         self.start()
     }
 
+    #if DEBUG
+        /// For the Mac's snapshot mode: a model around a client signed in for the run only,
+        /// without the change listener or the route monitor.
+        init(snapshotClient client: AtticClient?, account: ServerAccount?) {
+            self.sync = SyncStatus(domains: self.domains)
+            self.client = client
+            self.account = account
+            self.phase = client == nil ? .signedOut : .signedIn
+            self.route = account?.lanURL.map(Route.home) ?? .offline
+        }
+    #endif
+
     /// Starts watching the network and the change feed. Called once at launch and after
     /// sign-in.
     func start() {

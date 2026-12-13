@@ -132,12 +132,15 @@ struct MenuBarView: View {
     private var actions: some View {
         HStack {
             Button("Open Folder", systemImage: "folder") { self.openFolder() }
+                .help("Open Attic in Finder")
             Spacer()
             Button(self.model.sync.isPaused ? "Resume Sync" : "Pause Sync",
                    systemImage: self.model.sync.isPaused ? "play.circle" : "pause.circle")
             {
                 Task { await self.model.sync.setPaused(!self.model.sync.isPaused) }
             }
+            .help(self.model.sync.isPaused ? "Resume syncing" : "Pause syncing until you resume")
+            .contentTransition(.symbolEffect(.replace))
             Spacer()
             Menu {
                 Button("Settings…") {
@@ -149,8 +152,9 @@ struct MenuBarView: View {
                 Button("Quit Attic") { NSApp.terminate(nil) }
                     .keyboardShortcut("q")
             } label: {
-                Image(systemName: "ellipsis.circle")
+                Label("More", systemImage: "ellipsis.circle")
             }
+            .help("Settings and Quit")
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()

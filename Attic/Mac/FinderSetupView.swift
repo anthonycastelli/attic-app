@@ -57,7 +57,9 @@ struct FinderSetupView: View {
                 .foregroundStyle(.secondary)
 
             if let error {
-                Text(error).foregroundStyle(.red).font(.callout)
+                Label(error, systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.red)
+                    .font(.callout)
             }
 
             HStack {

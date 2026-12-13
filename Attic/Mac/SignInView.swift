@@ -17,10 +17,13 @@ struct SignInView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(self.signIn.inviteCode == nil ? "Sign In" : "Join")
+                Text(self.signIn.inviteCode == nil ? "Sign In" : "Join \(self.signIn.serverName)")
                     .font(.largeTitle.bold())
                 HStack(spacing: 6) {
-                    Text("\(self.signIn.probe?.info.name ?? "") · \(self.signIn.serverHost)")
+                    // The heading already names the server when joining.
+                    Text(self.signIn.inviteCode == nil
+                        ? "\(self.signIn.probe?.info.name ?? "") · \(self.signIn.serverHost)"
+                        : "You were invited. Choose a password for your account on \(self.signIn.serverHost).")
                         .foregroundStyle(.secondary)
                     Button("Change…", action: self.onBack)
                         .buttonStyle(.link)
@@ -80,7 +83,9 @@ struct SignInView: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             if let error = self.signIn.error {
-                Text(error).foregroundStyle(.red).font(.callout)
+                Label(error, systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.red)
+                    .font(.callout)
             }
 
             HStack {

@@ -47,21 +47,32 @@ struct PhoneWelcomeView: View {
                                 self.signIn.connect(to: probe)
                                 self.path = [.signIn]
                             } label: {
-                                HStack {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "externaldrive.connected.to.line.below")
+                                        .font(.title2)
+                                        .foregroundStyle(.tint)
+                                        .frame(width: 32)
+                                        .accessibilityHidden(true)
                                     VStack(alignment: .leading) {
                                         Text(probe.info.name).font(.headline)
                                         Text("\(probe.url.host() ?? "") · Attic \(probe.info.version)")
                                             .font(.caption).foregroundStyle(.secondary)
                                     }
                                     Spacer()
-                                    Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                                    Image(systemName: "chevron.right")
+                                        .font(.footnote.weight(.semibold))
+                                        .foregroundStyle(.tertiary)
+                                        .accessibilityHidden(true)
                                 }
                                 .padding()
-                                .background(.background.secondary, in: .rect(cornerRadius: 14))
+                                .background(.background.secondary, in: .rect(cornerRadius: 16))
+                                .contentShape(.rect(cornerRadius: 16))
                             }
                             .buttonStyle(.plain)
+                            .transition(.opacity.combined(with: .scale(scale: 0.96)))
                         }
                     }
+                    .animation(.spring(duration: 0.35, bounce: 0), value: self.discovery.found.map(\.info.serverID))
                 } else if self.discovery.isSearching {
                     ProgressView("Looking for Attic on this network…")
                 }
@@ -75,8 +86,11 @@ struct PhoneWelcomeView: View {
                         .buttonStyle(.borderedProminent)
                         .controlSize(.large)
                     }
-                    Button("Enter Server Address") { self.enteringAddress = true }
-                        .controlSize(.large)
+                    Button("Connect to Server…") {
+                        self.signIn.error = nil
+                        self.enteringAddress = true
+                    }
+                    .controlSize(.large)
                 }
             }
             .padding(24)
@@ -84,17 +98,13 @@ struct PhoneWelcomeView: View {
                 PhoneSignInView(signIn: self.signIn)
             }
             .task { await self.discovery.search() }
-            .alert("Server Address", isPresented: self.$enteringAddress) {
-                TextField("attic.example.com", text: self.$signIn.addressText)
-                    .textInputAutocapitalization(.never)
-                    .keyboardType(.URL)
-                    .autocorrectionDisabled()
-                Button("Cancel", role: .cancel) {}
-                Button("Continue") { self.connectToTyped() }
-            } message: {
-                Text("The address your Attic's owner gave you, or an invite link.")
+            .sheet(isPresented: self.$enteringAddress) {
+                ServerAddressSheet(signIn: self.signIn) {
+                    self.enteringAddress = false
+                    self.path = [.signIn]
+                }
             }
-            .alert("Can't Connect", isPresented: Binding(get: { self.signIn.error != nil && self.path.isEmpty }, set: { if !$0 { self.signIn.error = nil } })) {
+            .alert("Can't Connect", isPresented: Binding(get: { self.signIn.error != nil && self.path.isEmpty && !self.enteringAddress }, set: { if !$0 { self.signIn.error = nil } })) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(self.signIn.error ?? "")
@@ -108,7 +118,7 @@ struct PhoneWelcomeView: View {
                 .ignoresSafeArea()
             }
             .onOpenURL { url in
-                guard InviteLink(url: url) != nil else { return }
+                guard ServerDiscovery.invite(from: url.absoluteString) != nil else { return }
                 self.signIn.addressText = url.absoluteString
                 self.connectToTyped()
             }
@@ -131,6 +141,9 @@ struct PhoneSignInView: View {
 
     enum Field { case username, password, code }
 
+    /// Redeeming an invite: a new account, so a new password and no username.
+    private var isJoining: Bool { self.signIn.inviteCode != nil }
+
     var body: some View {
         Form {
             Section {
@@ -146,12 +159,14 @@ struct PhoneSignInView: View {
                     if self.signIn.inviteCode == nil {
                         TextField("Username", text: self.$signIn.username)
                             .textContentType(.username)
+                            .submitLabel(.next)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .focused(self.$focus, equals: .username)
                     }
-                    SecureField(self.signIn.inviteCode == nil ? "Password" : "Choose a password", text: self.$signIn.password)
-                        .textContentType(self.signIn.inviteCode == nil ? .password : .newPassword)
+                    SecureField(self.isJoining ? "Choose a password" : "Password", text: self.$signIn.password)
+                        .textContentType(self.isJoining ? .newPassword : .password)
+                        .submitLabel(self.isJoining ? .join : .go)
                         .focused(self.$focus, equals: .password)
                 }
                 if self.signIn.needsTwoFactor {
@@ -161,10 +176,12 @@ struct PhoneSignInView: View {
                         .focused(self.$focus, equals: .code)
                 }
             } header: {
-                Text("Account")
+                Text(self.isJoining ? "New Account" : "Account")
             } footer: {
                 if let pending = self.signIn.pendingProvider {
                     Text("Signed in with \(pending.name). Enter the six-digit code from your authenticator app to finish.")
+                } else if self.isJoining {
+                    Text("You were invited to \(self.signIn.serverName). Choose a password for your account; it goes only to your server.")
                 } else {
                     Text(self.signIn.needsTwoFactor
                         ? "Enter the six-digit code from your authenticator app."
@@ -197,17 +214,29 @@ struct PhoneSignInView: View {
                 .disabled(self.signIn.isWorking)
             }
             if let error = self.signIn.error {
-                Text(error).foregroundStyle(.red)
+                Label(error, systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.red)
             }
         }
-        .navigationTitle("Sign In")
+        .navigationTitle(self.isJoining ? "Join" : "Sign In")
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Continue", action: self.submit)
-                    .disabled(!self.signIn.canSignIn || self.signIn.isWorking)
+                if self.signIn.isWorking {
+                    ProgressView()
+                } else {
+                    Button(self.isJoining ? "Join" : "Sign In", action: self.submit)
+                        .disabled(!self.signIn.canSignIn)
+                }
             }
         }
-        .onSubmit(self.submit)
+        // Return moves from Username to Password, and submits from the last field.
+        .onSubmit {
+            if self.focus == .username {
+                self.focus = .password
+            } else {
+                self.submit()
+            }
+        }
         .onAppear { self.focus = self.signIn.inviteCode == nil ? .username : .password }
         .onChange(of: self.signIn.needsTwoFactor) { _, needs in if needs { self.focus = .code } }
     }
@@ -218,6 +247,72 @@ struct PhoneSignInView: View {
 
     private func finish(_ client: AtticClient?) async {
         if let client { await self.model.signedIn(client) }
+    }
+}
+
+/// "Connect to Server": an address or an invite link, as in Files' own Connect to Server.
+/// A sheet rather than an alert, so there's room for Paste, the progress and the error.
+struct ServerAddressSheet: View {
+    @Bindable var signIn: SignInModel
+    let onConnected: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("attic.example.com", text: self.$signIn.addressText)
+                        .textInputAutocapitalization(.never)
+                        .keyboardType(.URL)
+                        .textContentType(.URL)
+                        .autocorrectionDisabled()
+                        .submitLabel(.go)
+                        .focused(self.$focused)
+                        .onSubmit(self.connect)
+                    PasteButton(payloadType: String.self) { strings in
+                        guard let text = strings.first else { return }
+                        self.signIn.addressText = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                        self.connect()
+                    }
+                    .labelStyle(.titleAndIcon)
+                } header: {
+                    Text("Server Address")
+                } footer: {
+                    if let error = self.signIn.error {
+                        Label(error, systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.red)
+                    } else if ServerDiscovery.invite(from: self.signIn.addressText) != nil {
+                        Label("Invite link. You'll choose a password next.", systemImage: "envelope.open")
+                    } else {
+                        Text("The address your Attic's owner gave you, or the invite link they sent, such as attic.example.com/join/ABCD-EFGH.")
+                    }
+                }
+            }
+            .navigationTitle("Connect to Server")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", systemImage: "xmark") { self.dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if self.signIn.isWorking {
+                        ProgressView()
+                    } else {
+                        Button("Connect", systemImage: "checkmark", action: self.connect)
+                            .disabled(self.signIn.addressText.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                }
+            }
+            .onAppear { self.focused = true }
+        }
+        .presentationDetents([.medium])
+    }
+
+    private func connect() {
+        Task {
+            if await self.signIn.connectToTypedAddress() { self.onConnected() }
+        }
     }
 }
 
@@ -245,7 +340,7 @@ struct CodeScanner: UIViewControllerRepresentable {
         func dataScanner(_ scanner: DataScannerViewController, didAdd items: [RecognizedItem], allItems _: [RecognizedItem]) {
             guard !self.done else { return }
             for case let .barcode(code) in items {
-                if let text = code.payloadStringValue, URL(string: text).flatMap(InviteLink.init(url:)) != nil || text.contains(".") {
+                if let text = code.payloadStringValue, ServerDiscovery.invite(from: text) != nil || text.contains(".") {
                     self.done = true
                     scanner.stopScanning()
                     self.onFound(text)

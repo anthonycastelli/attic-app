@@ -75,6 +75,8 @@ struct AccountSettings: View {
     @Environment(AppModel.self) private var model
     @State private var devices: [DeviceDTO] = []
     @State private var confirmingSignOut = false
+    /// Another device about to be signed out: it can't be undone from here, so it asks.
+    @State private var signingOut: DeviceDTO?
 
     var body: some View {
         if let account = self.model.account {
@@ -99,7 +101,7 @@ struct AccountSettings: View {
                         }
                         Spacer()
                         if !device.isCurrent {
-                            Button("Sign Out") { self.signOut(device) }
+                            Button("Sign Out…") { self.signingOut = device }
                         }
                     }
                 }
@@ -110,6 +112,16 @@ struct AccountSettings: View {
                 Text("Removes Attic from Finder on this device. Your files stay on your server.")
             }
             .task { self.devices = (try? await self.model.client?.devices()) ?? [] }
+            .confirmationDialog(
+                "Sign out \(self.signingOut?.name ?? "")?",
+                isPresented: Binding(get: { self.signingOut != nil }, set: { if !$0 { self.signingOut = nil } }),
+                titleVisibility: .visible,
+                presenting: self.signingOut,
+            ) { device in
+                Button("Sign Out", role: .destructive) { self.signOut(device) }
+            } message: { _ in
+                Text("It stops syncing until someone signs in on it again with the password.")
+            }
             .confirmationDialog("Sign out of Attic on this device?", isPresented: self.$confirmingSignOut) {
                 Button("Sign Out", role: .destructive) { Task { await self.model.signOut() } }
             } message: {
