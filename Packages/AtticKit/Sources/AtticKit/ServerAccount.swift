@@ -7,8 +7,12 @@ import Foundation
 public struct ServerAccount: Codable, Sendable, Hashable {
     public var serverID: UUID
     public var serverName: String
-    /// The address on the home network, such as `https://attic.local`.
+    /// The address the app uses on the home network, such as `https://intersect.local:8443`.
     public var lanURL: URL?
+    /// The home address for browsers, such as `http://intersect.local:8080`: plain HTTP,
+    /// since browsers don't trust the certificate the app pins. Missing from accounts saved
+    /// before servers reported it apart.
+    public var homeWebURL: URL?
     /// The address away from home, such as `https://attic.smithfamily.net`.
     public var remoteURL: URL?
     /// SHA-256 of the home certificate's root, hex. Caddy's own CA signs the home address,
@@ -25,10 +29,12 @@ public struct ServerAccount: Codable, Sendable, Hashable {
         certificatePin: String?,
         deviceID: UUID,
         user: UserDTO,
+        homeWebURL: URL? = nil,
     ) {
         self.serverID = serverID
         self.serverName = serverName
         self.lanURL = lanURL
+        self.homeWebURL = homeWebURL
         self.remoteURL = remoteURL
         self.certificatePin = certificatePin
         self.deviceID = deviceID
@@ -37,13 +43,16 @@ public struct ServerAccount: Codable, Sendable, Hashable {
 
     public var rootItemID: UUID? { self.user.rootItemID }
 
-    /// The address to show for sharing and the web: the public one when there is one.
-    public var webURL: URL? { self.remoteURL ?? self.lanURL }
+    /// The address to open in a browser: the public one when there is one, otherwise the
+    /// home address browsers use.
+    public var webURL: URL? { self.remoteURL ?? self.homeWebURL ?? self.lanURL }
 
     /// Takes in what the server reports about itself now: addresses and pin can change.
     public mutating func update(with info: ServerInfo) {
         self.serverName = info.name
-        self.lanURL = info.lanURL ?? self.lanURL
+        // The app keeps to HTTPS, which it pins; browsers get the plain-HTTP address.
+        self.lanURL = info.lanSecureURL ?? info.lanURL ?? self.lanURL
+        self.homeWebURL = info.lanURL ?? self.homeWebURL
         self.remoteURL = info.remoteURL
         if let pin = info.lanCertificatePin { self.certificatePin = pin }
     }

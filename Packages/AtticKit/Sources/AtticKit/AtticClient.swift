@@ -49,7 +49,8 @@ public struct ServerProbe: Sendable {
     public var info: ServerInfo
     /// The home certificate's root pin, when the address uses Caddy's own certificate.
     public var observedPin: String?
-    /// Whether the system trusted the certificate without a pin (a public address).
+    /// Whether the system trusted the certificate without a pin (a public address). Never
+    /// true for plain HTTP.
     public var isPubliclyTrusted: Bool
 }
 
@@ -91,7 +92,16 @@ public final class AtticClient: Sendable {
         trust.setPolicy(.system, for: host)
         if let (data, response) = try? await session.data(for: request) {
             let info = try Self.decode(ServerInfo.self, data: data, response: response)
-            return ServerProbe(url: url, info: info, observedPin: nil, isPubliclyTrusted: true)
+            guard url.scheme == "http" else {
+                return ServerProbe(url: url, info: info, observedPin: nil, isPubliclyTrusted: true)
+            }
+            // The home address browsers use is plain HTTP; the app signs in over the HTTPS
+            // one beside it, pinning its certificate, when the server has one.
+            if let secure = info.lanSecureURL, secure.scheme == "https",
+               let probe = try? await Self.probe(secure, expectedPin: info.lanCertificatePin) {
+                return probe
+            }
+            return ServerProbe(url: url, info: info, observedPin: nil, isPubliclyTrusted: false)
         }
         trust.setPolicy(expectedPin.map { .pinned($0) } ?? .trustOnFirstUse, for: host)
         let (data, response) = try await session.data(for: request)
@@ -192,6 +202,7 @@ public final class AtticClient: Sendable {
             certificatePin: pin,
             deviceID: tokens.deviceID,
             user: tokens.user,
+            homeWebURL: info.lanURL,
         )
         try store.setRefreshToken(tokens.refreshToken)
         try store.save(account)

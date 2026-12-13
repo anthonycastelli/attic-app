@@ -51,6 +51,28 @@ struct AtticKitTests {
         #expect(account.certificatePin == "abc")
     }
 
+    @Test func theAppKeepsToHTTPSAtHomeWhileBrowsersGetHTTP() {
+        var account = SampleData.account
+        account.remoteURL = nil
+        account.update(with: ServerInfo(
+            serverID: SampleData.serverID,
+            name: "The Smiths",
+            version: "0.1.3",
+            apiVersion: 1,
+            lanURL: URL(string: "http://intersect.local:8080"),
+            remoteURL: nil,
+            publicLinksEnabled: true,
+            mcpEnabled: false,
+            lanCertificatePin: nil,
+            lanSecureURL: URL(string: "https://intersect.local:8443"),
+        ))
+        #expect(account.lanURL == URL(string: "https://intersect.local:8443"))
+        #expect(account.homeWebURL == URL(string: "http://intersect.local:8080"))
+        #expect(account.webURL == URL(string: "http://intersect.local:8080"))
+        account.remoteURL = URL(string: "https://files.smithfamily.net")
+        #expect(account.webURL == URL(string: "https://files.smithfamily.net"))
+    }
+
     @Test func apiErrorsDecodeIntoTheirCodes() {
         let body = Data(#"{"error":"version_conflict","reason":"Changed elsewhere."}"#.utf8)
         let error = AtticClient.error(data: body, status: 409)

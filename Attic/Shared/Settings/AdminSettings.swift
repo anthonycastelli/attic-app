@@ -98,7 +98,7 @@ struct AdminSettings: View {
             }
         }
         Section {
-            if let url = self.model.account?.lanURL?.appending(path: "admin") {
+            if let url = (self.model.account?.homeWebURL ?? self.model.account?.lanURL)?.appending(path: "admin") {
                 Link("Open the Admin Console", destination: url)
             }
         } footer: {
