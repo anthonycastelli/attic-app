@@ -474,7 +474,7 @@ public final class AtticClient: Sendable {
         name: String? = nil,
         progress: Progress? = nil,
     ) async throws -> ItemDTO {
-        let size = try Int64(FileManager.default.attributesOfItem(atPath: file.path)[.size] as? NSNumber ?? 0)
+        let size = try (FileManager.default.attributesOfItem(atPath: file.path)[.size] as? NSNumber)?.int64Value ?? 0
         let hash = try Self.sha256(of: file)
         let request = CreateUploadRequest(
             itemID: itemID,

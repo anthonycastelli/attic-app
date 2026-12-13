@@ -54,6 +54,8 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Attic
+        # Read by AppGroup in AtticKit: the group's name differs on iOS and the Mac.
+        AtticAppGroup: $(ATTIC_APP_GROUP)
         NSCameraUsageDescription: Attic uses the camera to scan the sign-in code from your server.
         LSApplicationCategoryType: public.app-category.productivity
         # A menu bar app on the Mac: no Dock icon unless a window is open.
@@ -98,6 +100,8 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Attic
+        # Read by AppGroup in AtticKit: the group's name differs on iOS and the Mac.
+        AtticAppGroup: $(ATTIC_APP_GROUP)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.fileprovider-nonui
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).FileProviderExtension
@@ -144,6 +148,8 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Attic
+        # Read by AppGroup in AtticKit: the group's name differs on iOS and the Mac.
+        AtticAppGroup: $(ATTIC_APP_GROUP)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.fileprovider-actionsui
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ActionViewController

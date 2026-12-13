@@ -30,6 +30,8 @@ final class ActionViewController: FPUIActionExtensionViewController {
         switch action {
         case .copyLink:
             self.show(ActionProgress(title: action.title))
+            // Made out here: inside the Task, which holds self, a weak capture means nothing.
+            let done: () -> Void = { [weak self] in self?.finish() }
             Task {
                 do {
                     // One at a time: a selection is a handful of items, and order matters.
@@ -41,7 +43,8 @@ final class ActionViewController: FPUIActionExtensionViewController {
                         self.show(ActionMessage(
                             title: "Link copied",
                             message: "This link works only on your home network until remote access is set up.",
-                        ) { [weak self] in self?.finish() })
+                            onDone: done,
+                        ))
                     } else {
                         self.finish()
                     }

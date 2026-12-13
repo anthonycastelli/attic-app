@@ -4,6 +4,10 @@
 DEVELOPMENT_TEAM = 2926P5R4E2
 ATTIC_BUNDLE_PREFIX = com.anthony
 ATTIC_APP_GROUP = group.com.anthony.Attic
+// On the Mac, a group.-prefixed group must also be in each target's provisioning profile,
+// or macOS blocks its folder (the File Provider's "can't create File Provider Storage").
+// A group named with the team prefix needs no profile entry.
+ATTIC_APP_GROUP[sdk=macosx*] = $(TeamIdentifierPrefix)com.anthony.Attic
 
 MARKETING_VERSION = 0.1.0
 CURRENT_PROJECT_VERSION = 1
