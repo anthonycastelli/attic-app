@@ -39,13 +39,20 @@ struct SignInMethodsSection: View {
                 GoogleSignInButton(title: "Connect Google") { Task { await self.linkGoogle() } }
                     .frame(maxWidth: Self.buttonWidth)
             }
+            if let account = self.passkeysPage {
+                LabeledContent("Passkeys") {
+                    Link("Manage on the Web", destination: account)
+                }
+            }
             if let error {
                 Text(error).foregroundStyle(.red).font(.callout)
             }
         } header: {
             Text("Sign-in methods")
         } footer: {
-            Text("Connect Google or Apple to sign in with it on your other devices. Two-factor still applies.")
+            Text(self.passkeysPage == nil
+                ? "Connect Google or Apple to sign in with it on your other devices. Two-factor still applies."
+                : "Connect Google or Apple to sign in with it on your other devices; two-factor still applies. A passkey, added on the web, skips the two-factor code.")
         }
         .task { await self.load() }
         .confirmationDialog(
@@ -65,6 +72,12 @@ struct SignInMethodsSection: View {
     #else
         static let buttonWidth: CGFloat = 280
     #endif
+
+    /// Passkeys are added in a browser, on Account at the public address the apps sign in at.
+    private var passkeysPage: URL? {
+        guard self.info?.passkeys == true, let remote = self.info?.remoteURL else { return nil }
+        return remote.appending(path: "account")
+    }
 
     private func canConnect(_ provider: SignInProvider) -> Bool {
         guard self.info?.signInProviders?.contains(provider) == true,

@@ -16,6 +16,9 @@ iPad it's a file browser with Files app support, sharing, activity and account t
 
 ### Added
 
+- Sign In with a Passkey, through the server's page in a browser sheet, with no two-factor
+  code. Account links to the web page that adds and removes passkeys. Needs a server with
+  passkey support.
 - Finds Attic servers on the network over Bonjour, and signs in with a password, an invite,
   the sign-in code scanner, or Sign in with Apple and Google.
 - Switches between the home and public address as the network changes, pinning the home

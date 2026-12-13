@@ -192,8 +192,13 @@ struct PhoneSignInView: View {
                 Section {
                     Button("Use Password Instead") { self.signIn.cancelProvider() }
                 }
-            } else if self.signIn.offersApple || self.signIn.offersGoogle {
+            } else if self.signIn.offersOtherWays {
                 Section {
+                    if self.signIn.offersPasskey {
+                        PasskeySignInButton(height: 44) {
+                            Task { await self.finish(self.signIn.signInWithPasskey(using: self.webAuthenticationSession)) }
+                        }
+                    }
                     if self.signIn.offersApple {
                         AppleSignInButton(height: 44, onRequest: self.signIn.prepareApple) { result in
                             Task { await self.finish(self.signIn.completeApple(result)) }
@@ -205,7 +210,9 @@ struct PhoneSignInView: View {
                         }
                     }
                 } footer: {
-                    Text(self.signIn.offersGoogle
+                    Text(self.signIn.offersPasskey
+                        ? "Add a passkey, or connect Google or Apple, in Account on the web first. A passkey skips the two-factor code."
+                        : self.signIn.offersGoogle
                         ? "Works once you've connected Google or Apple in Account."
                         : "Works once you've connected Apple in Account.")
                 }

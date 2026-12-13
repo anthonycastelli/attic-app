@@ -46,6 +46,15 @@ final class SignInModel {
         return ProviderSignIn.browserBase(for: probe) != nil
     }
 
+    /// Passkeys run in the browser sheet, at the public address they were added on.
+    var offersPasskey: Bool {
+        guard self.inviteCode == nil, let probe, probe.info.passkeys == true else { return false }
+        return ProviderSignIn.browserBase(for: probe) != nil
+    }
+
+    /// Any sign-in besides the password.
+    var offersOtherWays: Bool { self.offersApple || self.offersGoogle || self.offersPasskey }
+
     var serverHost: String { self.probe?.url.host() ?? "" }
 
     var canSignIn: Bool {
@@ -165,6 +174,35 @@ final class SignInModel {
             switch try await ProviderSignIn.openBrowser(url, using: session) {
             case let .code(code):
                 return await self.finishProvider(.google(code: code, verifier: verifier), probe: probe)
+            case let .failed(message):
+                self.error = message
+            case .cancelled, .linked:
+                break
+            }
+        } catch {
+            self.error = error.localizedDescription
+        }
+        return nil
+    }
+
+    // MARK: Passkey
+
+    /// Signs in with a passkey on the server's own page in the browser sheet. The passkey
+    /// stands in for the two-factor code, so this never asks for one.
+    func signInWithPasskey(using session: WebAuthenticationSession) async -> AtticClient? {
+        guard let probe, let base = ProviderSignIn.browserBase(for: probe) else { return nil }
+        let verifier = ProviderSignIn.randomToken() + ProviderSignIn.randomToken()
+        let url = BrowserSignIn.passkeyURL(base: base, codeChallenge: ProviderSignIn.codeChallenge(for: verifier))
+        do {
+            switch try await ProviderSignIn.openBrowser(url, using: session) {
+            case let .code(code):
+                self.isWorking = true
+                defer { self.isWorking = false }
+                let client = try await AtticClient.exchangeCode(probe: probe, code: code, codeVerifier: verifier,
+                                                                deviceName: DeviceName.current)
+                self.cancelProvider()
+                self.error = nil
+                return client
             case let .failed(message):
                 self.error = message
             case .cancelled, .linked:

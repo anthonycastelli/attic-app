@@ -142,3 +142,20 @@ struct GoogleSignInButton: View {
         .buttonStyle(.plain)
     }
 }
+
+/// "Sign In with a Passkey": opens the server's passkey page in the browser sheet.
+struct PasskeySignInButton: View {
+    var height: CGFloat = 36
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: self.action) {
+            Label("Sign In with a Passkey", systemImage: "person.badge.key.fill")
+                .font(.system(size: 14, weight: .medium))
+                .frame(maxWidth: .infinity, minHeight: self.height)
+                .contentShape(RoundedRectangle(cornerRadius: 6))
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.roundedRectangle(radius: 6))
+    }
+}

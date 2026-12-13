@@ -54,8 +54,13 @@ struct SignInView: View {
             .formStyle(.columns)
             .onSubmit { self.submit() }
 
-            if self.signIn.pendingProvider == nil, self.signIn.offersApple || self.signIn.offersGoogle {
+            if self.signIn.pendingProvider == nil, self.signIn.offersOtherWays {
                 VStack(spacing: 8) {
+                    if self.signIn.offersPasskey {
+                        PasskeySignInButton {
+                            Task { await self.finish(self.signIn.signInWithPasskey(using: self.webAuthenticationSession)) }
+                        }
+                    }
                     if self.signIn.offersApple {
                         AppleSignInButton(onRequest: self.signIn.prepareApple) { result in
                             Task { await self.finish(self.signIn.completeApple(result)) }
