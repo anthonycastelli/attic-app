@@ -14,8 +14,9 @@ public extension Int64 {
 public extension UserDTO {
     /// "120 GB of 200 GB used", or just "120 GB used" without a quota.
     var usageSummary: String {
-        if let quota = self.quotaBytes {
-            String(localized: "\(self.usedBytes.formattedFileSize) of \(quota.formattedFileSize) used")
+        // The total is the quota, or the server's disk for someone without one.
+        if let total = self.storageTotalBytes {
+            String(localized: "\(self.usedBytes.formattedFileSize) of \(total.formattedFileSize) used")
         } else {
             String(localized: "\(self.usedBytes.formattedFileSize) used")
         }

@@ -2,7 +2,8 @@ import AtticAPI
 import AtticKit
 import SwiftUI
 
-/// How much of their quota someone has used, tinted as they near it.
+/// How much of their space someone has used, tinted as they near it: orange at 80%, red at 95%.
+/// The space is their quota, or the server's disk when they have none.
 public struct QuotaBar: View {
     let user: UserDTO
 
@@ -11,23 +12,42 @@ public struct QuotaBar: View {
     }
 
     var tint: Color {
-        switch self.user.quotaLevel {
+        switch self.user.storageLevel {
         case .normal: .accentColor
         case .warning: .orange
         case .critical, .full: .red
         }
     }
 
+    var warning: LocalizedStringKey? {
+        switch self.user.storageLevel {
+        case .normal: nil
+        case .warning, .critical: "Almost full"
+        case .full: "Full"
+        }
+    }
+
     public var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if let fraction = self.user.quotaFraction {
+            if let fraction = self.user.storageFraction {
                 ProgressView(value: min(fraction, 1))
                     .tint(self.tint)
+                    .animation(.spring(duration: 0.35, bounce: 0), value: fraction)
                     .accessibilityLabel(Text("Storage used"))
+                    .accessibilityValue(Text(self.user.usageSummary))
             }
-            Text(self.user.usageSummary)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                Text(self.user.usageSummary)
+                    .foregroundStyle(.secondary)
+                // The color alone fades in an inactive window and says nothing to VoiceOver.
+                if let warning = self.warning {
+                    Spacer(minLength: 0)
+                    Label(warning, systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(self.tint)
+                        .fontWeight(.medium)
+                }
+            }
+            .font(.caption)
         }
     }
 }
