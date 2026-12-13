@@ -16,6 +16,16 @@ public extension AtticClient {
         try await self.call("POST", Endpoint.itemLinks(id), body: request)
     }
 
+    /// How long this person's new public links last, set from Settings on any of their devices.
+    func linkPreferences() async throws -> LinkPreferencesDTO {
+        try await self.get(LinkPreferencesDTO.self, Endpoint.myLinkPreferences)
+    }
+
+    /// `days` is one of `LinkPreferencesDTO.choices`; 0 means never.
+    func setPublicLinkExpiry(days: Int) async throws -> LinkPreferencesDTO {
+        try await self.call("PUT", Endpoint.myLinkPreferences, body: UpdateLinkPreferencesRequest(publicLinkExpiryDays: days))
+    }
+
     func links(for id: UUID) async throws -> [ShareLinkDTO] {
         try await self.get([ShareLinkDTO].self, Endpoint.itemLinks(id))
     }

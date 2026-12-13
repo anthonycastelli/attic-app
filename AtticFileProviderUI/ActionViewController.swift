@@ -10,7 +10,7 @@ import SwiftUI
 #endif
 
 /// Runs Attic's right-click actions in Finder and the Files app. Copy Attic Link and View on
-/// Attic finish at once; the others show a small sheet.
+/// Attic finish at once (in Files, a home-only link says so first); the others show a small sheet.
 final class ActionViewController: FPUIActionExtensionViewController {
     private var client: AtticClient?
     private var identifiers = ItemIdentifiers(rootID: UUID())
@@ -62,6 +62,10 @@ final class ActionViewController: FPUIActionExtensionViewController {
                     for id in ids { try await links.append(client.copyLink(for: id)) }
                     Pasteboard.copy(links.map(\.url.absoluteString).joined(separator: "\n"))
                     for link in links { ActivityLog.record(.linkCopied, name: link.itemName) }
+                    #if os(macOS)
+                        // On the Mac the copy is the whole action: no sheet to dismiss.
+                        self.finish()
+                    #else
                     if links.contains(where: \.isHomeOnly) {
                         self.show(ActionMessage(
                             title: "Link copied",
@@ -71,6 +75,7 @@ final class ActionViewController: FPUIActionExtensionViewController {
                     } else {
                         self.finish()
                     }
+                    #endif
                 } catch {
                     self.showError(error)
                 }

@@ -248,6 +248,7 @@ struct AccountTab: View {
                     } footer: {
                         Text("Browse and save to Attic from any app, under Locations in Files.")
                     }
+                    LinkExpirySection()
                     if account.user.role.isAdmin {
                         Section {
                             NavigationLink {

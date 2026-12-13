@@ -10,6 +10,8 @@ struct ShareLinkSheet: View {
 
     @State private var link: ShareLinkDTO?
     @State private var days = 30
+    /// The person's own choice from Settings: the plain link uses it, so it's the picker's start.
+    @State private var preferredDays: Int?
     @State private var usePassword = false
     @State private var password = PrivateLinkPassword.suggest()
     @State private var allowDownload = true
@@ -49,7 +51,9 @@ struct ShareLinkSheet: View {
                         Text("Tomorrow").tag(1)
                         Text("In 7 days").tag(7)
                         Text("In 30 days").tag(30)
+                        Text("In 60 days").tag(60)
                         Text("In 90 days").tag(90)
+                        Text("Never").tag(0)
                     }
                     Toggle("Password", isOn: self.$usePassword)
                     if self.usePassword {
@@ -167,6 +171,10 @@ struct ShareLinkSheet: View {
     }
 
     private func loadSharing() async {
+        if self.preferredDays == nil, let days = try? await self.model.client?.linkPreferences().publicLinkExpiryDays {
+            self.preferredDays = days
+            if self.link == nil { self.days = days }
+        }
         self.sharing = try? await self.model.client?.sharing(of: self.item.id)
         if self.item.kind == .folder, self.people == nil {
             self.people = try? await self.model.client?.people()
@@ -176,7 +184,7 @@ struct ShareLinkSheet: View {
     private func createAndCopy() async {
         guard let client = self.model.client else { return }
         do {
-            let link = if !self.usePassword, self.days == 30, self.allowDownload {
+            let link = if !self.usePassword, self.days == (self.preferredDays ?? 30), self.allowDownload {
                 // The defaults: the same plain link Copy Link gives everywhere.
                 try await client.copyLink(for: self.item.id)
             } else {

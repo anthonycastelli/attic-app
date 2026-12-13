@@ -87,6 +87,7 @@ struct AccountSettings: View {
                 QuotaBar(user: account.user)
             }
             SignInMethodsSection()
+            LinkExpirySection()
             Section("Devices") {
                 ForEach(self.devices) { device in
                     HStack {
