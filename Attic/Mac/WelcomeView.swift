@@ -4,11 +4,12 @@ import AtticUI
 import HouseKit
 import SwiftUI
 
-/// First run on a Mac: pick the server, sign in, add Attic to Finder.
+/// First run on a Mac: pick the server, sign in, allow the local network, add Attic to Finder.
 struct WelcomeView: View {
     enum Step {
         case connect
         case signIn
+        case network
         case finder
     }
 
@@ -27,11 +28,17 @@ struct WelcomeView: View {
                     self.step = .connect
                 } onSignedIn: { client in
                     await self.model.signedIn(client)
+                    self.step = .network
+                }
+            case .network:
+                NetworkAccessView {
+                    self.step = .signIn
+                } onContinue: {
                     self.step = .finder
                 }
             case .finder:
                 FinderSetupView {
-                    self.step = .signIn
+                    self.step = .network
                 } onFinish: {
                     self.dismissWindow(id: WindowID.welcome)
                 }
