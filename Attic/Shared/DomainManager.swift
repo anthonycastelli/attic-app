@@ -1,6 +1,9 @@
 import AtticKit
 import FileProvider
 import Foundation
+#if os(macOS)
+import AppKit
+#endif
 
 /// Adds Attic to Finder (Locations) or the Files app, and nudges it when the server
 /// reports changes.
@@ -40,4 +43,15 @@ final class DomainManager: Sendable {
         guard let manager = NSFileProviderManager(for: self.domain) else { return nil }
         return try? await manager.getUserVisibleURL(for: .rootContainer)
     }
+
+    #if os(macOS)
+    /// Shows the Attic folder in Finder. The URL is security-scoped: a sandboxed app has to
+    /// start accessing it first, or Finder says the app has no permission to open it.
+    func openRootFolder() async {
+        guard let url = await self.rootURL() else { return }
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        NSWorkspace.shared.open(url)
+    }
+    #endif
 }

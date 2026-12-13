@@ -77,9 +77,7 @@ struct FinderSetupView: View {
             defer { self.isAdding = false }
             do {
                 try await self.model.domains.add()
-                if let url = await self.model.domains.rootURL() {
-                    NSWorkspace.shared.open(url)
-                }
+                await self.model.domains.openRootFolder()
                 self.onFinish()
             } catch {
                 self.error = error.localizedDescription

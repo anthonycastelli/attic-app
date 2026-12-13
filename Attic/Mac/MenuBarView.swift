@@ -161,11 +161,7 @@ struct MenuBarView: View {
     }
 
     private func openFolder() {
-        Task {
-            if let url = await self.model.domains.rootURL() {
-                NSWorkspace.shared.open(url)
-            }
-        }
+        Task { await self.model.domains.openRootFolder() }
     }
 }
 

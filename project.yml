@@ -54,6 +54,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Attic
+        CFBundleName: Attic
         # Read by AppGroup in AtticKit: the group's name differs on iOS and the Mac.
         AtticAppGroup: $(ATTIC_APP_GROUP)
         NSCameraUsageDescription: Attic uses the camera to scan the sign-in code from your server.
@@ -100,8 +101,13 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Attic
+        CFBundleName: Attic
         # Read by AppGroup in AtticKit: the group's name differs on iOS and the Mac.
         AtticAppGroup: $(ATTIC_APP_GROUP)
+        # The icon beside "Attic" in Finder's sidebar: a custom symbol in this target's assets.
+        CFBundleIcons:
+          CFBundlePrimaryIcon:
+            CFBundleSymbolName: attic.mark
         NSExtension:
           NSExtensionPointIdentifier: com.apple.fileprovider-nonui
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).FileProviderExtension
@@ -148,6 +154,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Attic
+        CFBundleName: Attic
         # Read by AppGroup in AtticKit: the group's name differs on iOS and the Mac.
         AtticAppGroup: $(ATTIC_APP_GROUP)
         NSExtension:
