@@ -15,11 +15,11 @@
   <line id="Capline-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1055.54" y2="1055.54"/>
   <line id="Baseline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1556" y2="1556"/>
   <line id="Capline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1485.54" y2="1485.54"/>
-  <line id="left-margin-Regular-M" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="1391.2" x2="1391.2" y1="1030.79" y2="1150.12"/>
-  <line id="right-margin-Regular-M" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="1478.2" x2="1478.2" y1="1030.79" y2="1150.12"/>
+  <line id="left-margin-Regular-M" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="1370.6" x2="1370.6" y1="1030.79" y2="1150.12"/>
+  <line id="right-margin-Regular-M" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="1498.8" x2="1498.8" y1="1030.79" y2="1150.12"/>
  </g>
  <g id="Symbols">
-  <g id="Regular-M" transform="matrix(0.13065 0 0 0.13065 1367.81 1023.39)">
+  <g id="Regular-M" transform="matrix(0.197 0 0 0.197 1333.84 988.0)">
    <path d="M469.6,236.1 C492.9,219.5 531.1,219.5 554.4,236.1 L795.9,407.5 C810.3,417.7 822.0,440.4 822.0,458.0 L822.0,488.0 C822.0,505.6 810.3,511.7 795.9,501.5 L547.9,325.5 C528.1,311.5 495.9,311.5 476.1,325.5 L228.1,501.5 C213.7,511.7 202.0,505.6 202.0,488.0 L202.0,458.0 C202.0,440.4 213.7,417.7 228.1,407.5 Z"/>
    <path d="M346.0,774.0 L346.0,604.0 A166.0,166.0 0 0 1 678.0,604.0 L678.0,774.0 Q678.0,816.0 636.0,816.0 L388.0,816.0 Q346.0,816.0 346.0,774.0 Z"/>
   </g>
