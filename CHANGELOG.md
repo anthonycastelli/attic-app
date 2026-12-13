@@ -1,0 +1,31 @@
+# Changelog
+
+Every fix and feature in the Attic app for Mac, iPhone and iPad, newest first. Each released
+version's section becomes the notes on its `v` tag and GitHub release.
+
+Entries go under **Unreleased** as they land, grouped as Added, Changed, Fixed or Removed.
+Releasing renames Unreleased to the version and date and sets `MARKETING_VERSION` to match
+(the `release` skill does it).
+
+## [Unreleased]
+
+The first release. On the Mac, Attic lives in the menu bar and puts your server in Finder
+through a File Provider: files download when opened, edits, moves and deletes sync back,
+and Finder's right-click menu copies links, shares folders and shows versions. On iPhone and
+iPad it's a file browser with Files app support, sharing, activity and account tabs.
+
+### Added
+
+- Finds Attic servers on the network over Bonjour, and signs in with a password, an invite,
+  the sign-in code scanner, or Sign in with Apple and Google.
+- Switches between the home and public address as the network changes, pinning the home
+  certificate, and follows a changed remote address without signing in again.
+- Uploads in resumable chunks, keeps files downloaded when asked, and shows transfers,
+  recent activity and a pause switch in the menu bar.
+- Shares folders with people and makes public or private links from Finder and iPhone,
+  with a setting for how long public links last.
+- Admins can set a person's password from the app.
+- Shows total storage with a colored meter for everyone.
+- Onboarding and What's New on iPhone, and the Liquid Glass app icon on Mac and iPhone.
+
+[Unreleased]: https://github.com/anthonycastelli/attic-app/commits/main

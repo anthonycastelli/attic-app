@@ -75,6 +75,25 @@ In the Server repo, run `swift run attic serve --dev`. Then in the app choose **
 Server Address**, type `http://127.0.0.1:8080`, and sign in as `alex` with
 `attic-dev-password`. The Simulator reaches the Mac's localhost directly.
 
+## Releasing
+
+Fixes and features go under **Unreleased** in [CHANGELOG.md](CHANGELOG.md) as they land. To
+release, ask Claude to release (the `release` skill), or by hand: rename Unreleased to
+`## [X.Y.Z] - date`, set `MARKETING_VERSION` and bump `CURRENT_PROJECT_VERSION` in
+`Config/Attic.xcconfig`, commit `Release X.Y.Z`, push, then
+
+```bash
+gh workflow run release.yml -R anthonycastelli/attic-app -f version=X.Y.Z
+```
+
+The workflow tests AtticKit and builds for macOS and the iOS Simulator without signing. Only
+if that passes does it tag the commit `vX.Y.Z` with the changelog's notes and publish a GitHub
+release. It needs one secret, because AtticAPI and HouseKit are private:
+
+1. On GitHub, Settings › Developer settings › Fine-grained tokens › Generate new token, with
+   access to `attic-api` and `housekit` only and Repository permissions › Contents: Read-only.
+2. In attic-app › Settings › Secrets and variables › Actions, save it as `ATTIC_CI_TOKEN`.
+
 ## Layout
 
 | Path | What lives there |
