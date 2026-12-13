@@ -4,6 +4,11 @@ One multiplatform app for the Attic server. On a Mac it lives in the menu bar an
 Attic in the Finder sidebar; on iPhone and iPad it's a four-tab app that also shows Attic
 in the Files app.
 
+**New to Attic?** Install the server first: the [Getting started guide](https://github.com/anthonycastelli/attic-server/blob/main/docs/getting-started.md)
+takes about 15 minutes. Then come back here for the app, or see [Apps](https://github.com/anthonycastelli/attic-server/blob/main/docs/apps.md) for how it works.
+
+<a href="https://github.com/sponsors/anthonycastelli"><img src="https://img.shields.io/badge/Sponsor-%E2%9D%A4-ea4aaa?style=flat-square&logo=githubsponsors&logoColor=white" alt="Sponsor Attic on GitHub"></a>
+
 <p align="center">
   <img src="docs/screenshots/iphone-files.png" alt="The Files tab on iPhone" width="32%">
   <img src="docs/screenshots/iphone-folder-dark.png" alt="A folder on iPhone, in dark mode" width="32%">
@@ -80,3 +85,15 @@ Server Address**, type `http://127.0.0.1:8080`, and sign in as `alex` with
 | `AtticFileProvider/` | The File Provider extension (Finder and Files) |
 | `AtticFileProviderUI/` | Finder actions: links, sharing, file info, version history |
 | `Packages/AtticKit/` | Three libraries: `AtticKit` (the client, Keychain and account storage, Finder action list), `AtticUI` (shared views such as the quota bar) and `AtticSampleData` (previews and tests) |
+
+## Support Attic
+
+Attic is built and maintained by one person in their spare time. If it's useful to you,
+please consider [sponsoring it on GitHub](https://github.com/sponsors/anthonycastelli).
+
+## License
+
+Attic is source-available under the [Functional Source License 1.1, Apache 2.0 future license](LICENSE.md) (FSL-1.1-ALv2).
+You can use, self-host, modify and share it, for yourself, your family or your company.
+You can't sell it, or a hosted service built on it, as a product that competes with Attic.
+Two years after each release, that release also becomes available under the Apache License 2.0.
