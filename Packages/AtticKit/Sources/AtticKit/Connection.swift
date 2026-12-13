@@ -31,6 +31,9 @@ public enum Route: Sendable, Hashable {
 /// next request makes it again.
 public actor Connection {
     public private(set) var account: ServerAccount
+    /// Where a change of addresses the server reports is saved, so the app and its
+    /// extensions all follow it.
+    nonisolated let store: AccountStore?
     nonisolated let session: URLSession
     nonisolated let trust: TrustDelegate
     private var route: Route?
@@ -45,8 +48,9 @@ public actor Connection {
     /// How long a working route is kept before it's checked again in the background.
     static let routeLifetime: TimeInterval = 300
 
-    public init(account: ServerAccount) {
+    public init(account: ServerAccount, store: AccountStore? = nil) {
         self.account = account
+        self.store = store
         let trust = TrustDelegate()
         self.trust = trust
         let configuration = URLSessionConfiguration.default
@@ -133,8 +137,21 @@ public actor Connection {
         let probe = await task.value
         self.probing = nil
         self.differentServerHost = probe.route == .offline ? probe.differentServerHost : nil
+        if let info = probe.info { self.adopt(info) }
         self.set(probe.route)
         return probe.route
+    }
+
+    /// Takes in the addresses the server reported while being probed. An admin may have
+    /// turned remote access on, off or over to another address since sign-in; the device
+    /// follows without signing in again. The route just found keeps working, so it stays.
+    func adopt(_ info: ServerInfo) {
+        var account = self.account
+        account.update(with: info)
+        guard account != self.account else { return }
+        self.account = account
+        Self.applyTrust(for: account, to: self.trust)
+        try? self.store?.save(account)
     }
 
     private func set(_ route: Route) {
@@ -157,10 +174,12 @@ public actor Connection {
     struct Probe: Sendable {
         var route: Route
         var differentServerHost: String?
+        /// What this server said about itself, when one of its addresses answered.
+        var info: ServerInfo?
     }
 
     enum Answer: Equatable {
-        case thisServer
+        case thisServer(ServerInfo)
         case differentServer
         case none
     }
@@ -169,14 +188,14 @@ public actor Connection {
         var different: String?
         if let lan = account.lanURL {
             switch await self.answer(lan, serverID: account.serverID, session: session, timeout: 2) {
-            case .thisServer: return Probe(route: .home(lan))
+            case let .thisServer(info): return Probe(route: .home(lan), info: info)
             case .differentServer: different = lan.host()
             case .none: break
             }
         }
         if let remote = account.remoteURL {
             switch await self.answer(remote, serverID: account.serverID, session: session, timeout: 10) {
-            case .thisServer: return Probe(route: .away(remote))
+            case let .thisServer(info): return Probe(route: .away(remote), info: info)
             case .differentServer: different = remote.host()
             case .none: break
             }
@@ -191,6 +210,6 @@ public actor Connection {
               (response as? HTTPURLResponse)?.statusCode == 200,
               let info = try? AtticJSON.makeDecoder().decode(ServerInfo.self, from: data)
         else { return .none }
-        return info.serverID == serverID ? .thisServer : .differentServer
+        return info.serverID == serverID ? .thisServer(info) : .differentServer
     }
 }

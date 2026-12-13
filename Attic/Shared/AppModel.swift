@@ -48,6 +48,8 @@ final class AppModel {
             await connection.startMonitoring()
             for await route in await connection.routes() {
                 self.route = route
+                // Probing re-reads the server's addresses; show the ones it reports now.
+                self.account = await connection.account
                 self.differentServerHost = await connection.differentServerHost
             }
         }
@@ -59,7 +61,8 @@ final class AppModel {
         Task {
             do {
                 _ = try await client.serverInfo()
-                self.account?.user = try await client.me()
+                _ = try await client.me()
+                self.account = await client.account
             } catch {
                 await self.handle(error)
             }

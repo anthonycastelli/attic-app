@@ -73,6 +73,29 @@ struct AtticKitTests {
         #expect(account.webURL == URL(string: "https://files.smithfamily.net"))
     }
 
+    @Test func aNewRemoteAddressIsSavedWithoutSigningInAgain() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let store = AccountStore(directory: folder)
+        try store.save(SampleData.account)
+        let connection = Connection(account: SampleData.account, store: store)
+        let info = { (remote: String?) in
+            ServerInfo(
+                serverID: SampleData.serverID, name: SampleData.account.serverName, version: "0.1.4", apiVersion: 1,
+                lanURL: SampleData.account.lanURL, remoteURL: remote.flatMap(URL.init(string:)),
+                publicLinksEnabled: true, mcpEnabled: false, lanCertificatePin: SampleData.account.certificatePin,
+            )
+        }
+        // An admin moved remote access to Tailscale.
+        await connection.adopt(info("https://attic.tail1234.ts.net"))
+        #expect(await connection.account.remoteURL == URL(string: "https://attic.tail1234.ts.net"))
+        #expect(store.load()?.remoteURL == URL(string: "https://attic.tail1234.ts.net"))
+        #expect(store.load()?.user == SampleData.account.user)
+        // Then turned it off.
+        await connection.adopt(info(nil))
+        #expect(store.load()?.remoteURL == nil)
+    }
+
     @Test func apiErrorsDecodeIntoTheirCodes() {
         let body = Data(#"{"error":"version_conflict","reason":"Changed elsewhere."}"#.utf8)
         let error = AtticClient.error(data: body, status: 409)

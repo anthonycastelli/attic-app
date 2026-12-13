@@ -62,7 +62,7 @@ public final class AtticClient: Sendable {
 
     public init(account: ServerAccount, store: AccountStore = AccountStore(), initialTokens: TokenResponse? = nil) {
         self.store = store
-        self.connection = Connection(account: account)
+        self.connection = Connection(account: account, store: store)
         self.tokens = Tokens(store: store, initial: initialTokens)
     }
 
