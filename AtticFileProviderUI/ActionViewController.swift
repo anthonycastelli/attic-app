@@ -22,14 +22,37 @@ final class ActionViewController: FPUIActionExtensionViewController {
         }
         self.client = client
         self.identifiers = ItemIdentifiers(rootID: root)
-        let ids = itemIdentifiers.compactMap(self.identifiers.id(for:))
-        guard let id = ids.first, let action = FinderAction(rawValue: actionIdentifier) else {
+        guard let action = FinderAction(rawValue: actionIdentifier) else {
+            FinderItemResolver.log.error("Unknown action \(actionIdentifier, privacy: .public)")
             self.cancel(CocoaError(.featureUnsupported))
             return
         }
+        self.show(ActionProgress(title: action.title))
+        // Finder on the Mac passes its own identifiers, not Attic's: they're looked up first.
+        let resolver = FinderItemResolver(
+            identifiers: self.identifiers,
+            client: client,
+            domainIdentifier: self.extensionContext.domainIdentifier ?? NSFileProviderDomainIdentifier(AppGroup.domainIdentifier),
+        )
+        let done: () -> Void = { [weak self] in self?.finish() }
+        Task {
+            let ids = await resolver.resolve(itemIdentifiers)
+            guard !ids.isEmpty, ids.count == itemIdentifiers.count else {
+                self.show(ActionMessage(
+                    title: "Attic couldn't find this item",
+                    message: "It may not have finished syncing. Try again in a moment.",
+                    onDone: done,
+                ))
+                return
+            }
+            self.perform(action, on: ids, client: client)
+        }
+    }
+
+    private func perform(_ action: FinderAction, on ids: [UUID], client: AtticClient) {
+        let id = ids[0]
         switch action {
         case .copyLink:
-            self.show(ActionProgress(title: action.title))
             // Made out here: inside the Task, which holds self, a weak capture means nothing.
             let done: () -> Void = { [weak self] in self?.finish() }
             Task {
