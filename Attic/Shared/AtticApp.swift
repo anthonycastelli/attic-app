@@ -8,6 +8,13 @@ struct AtticApp: App {
     #if os(macOS)
         @NSApplicationDelegateAdaptor private var delegate: MacAppDelegate
         @AppStorage("showsMenuBarIcon") private var showsMenuBarIcon = true
+    #else
+        @Environment(\.scenePhase) private var scenePhase
+
+        init() {
+            // Background tasks must be registered before launch finishes.
+            CameraUploads.registerBackgroundTask()
+        }
     #endif
 
     var body: some Scene {
@@ -42,6 +49,15 @@ struct AtticApp: App {
                     // Lamplight in dark mode, where white wouldn't read.
                     .houseOnTint(Color(.brandOnAccent))
                     .task { self.model.start() }
+                    // Camera Uploads catches up whenever Attic opens, and asks iOS for
+                    // time to carry on once it's in the background.
+                    .onChange(of: self.scenePhase, initial: true) { _, phase in
+                        switch phase {
+                        case .active: CameraUploads.shared.backUp(client: self.model.client)
+                        case .background: CameraUploads.shared.scheduleBackground()
+                        default: break
+                        }
+                    }
             }
         #endif
     }

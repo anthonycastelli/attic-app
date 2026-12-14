@@ -20,6 +20,9 @@ public struct ServerAccount: Codable, Sendable, Hashable {
     public var certificatePin: String?
     public var deviceID: UUID
     public var user: UserDTO
+    /// What the server offers beyond the basics, from its server info. Missing from
+    /// accounts saved before the app read it, until the app next connects.
+    public var features: [String]?
 
     public init(
         serverID: UUID,
@@ -43,6 +46,11 @@ public struct ServerAccount: Codable, Sendable, Hashable {
 
     public var rootItemID: UUID? { self.user.rootItemID }
 
+    /// Whether the server offers a feature, as of the last time the app connected.
+    public func supports(_ feature: ServerFeature) -> Bool {
+        self.features?.contains(feature.rawValue) ?? false
+    }
+
     /// The address to open in a browser: the public one when there is one, otherwise the
     /// home address browsers use.
     public var webURL: URL? { self.remoteURL ?? self.homeWebURL ?? self.lanURL }
@@ -55,6 +63,7 @@ public struct ServerAccount: Codable, Sendable, Hashable {
         self.homeWebURL = info.lanURL ?? self.homeWebURL
         self.remoteURL = info.remoteURL
         if let pin = info.lanCertificatePin { self.certificatePin = pin }
+        self.features = info.features
     }
 }
 

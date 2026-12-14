@@ -16,6 +16,16 @@ iPad it's a file browser with Files app support, sharing, activity and account t
 
 ### Added
 
+- Camera Uploads on iPhone: backs up your photos and videos to Camera Uploads in your
+  Attic, in a folder per year and named by when each was taken, while Attic is open and in
+  the background. Turn it on in Account. It can leave videos out, and waits for Wi-Fi unless
+  you allow cellular data.
+- Photos, videos, PDFs and songs show their picture in the file list on iPhone, and in
+  Finder and the Files app without downloading them.
+- Search shows the passage that matched when a file is found by the words inside it.
+- On iPhone, a folder's ⋯ menu has Deleted Items, to restore what was deleted from it,
+  and Rewind Folder…, to put it back as it was at an earlier time after seeing what changes.
+
 - Sign In with a Passkey, through the server's page in a browser sheet, with no two-factor
   code. Account links to the web page that adds and removes passkeys. Needs a server with
   passkey support.

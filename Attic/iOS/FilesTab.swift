@@ -129,6 +129,8 @@ struct FolderView: View {
     @State private var importing = false
     @State private var downloading: UUID?
     @State private var recents: [ActivityLog.Entry] = []
+    @State private var showingDeleted = false
+    @State private var rewinding = false
 
     init(folderID: UUID, title: String, showsRecents: Bool = false, isSearch: Bool = false) {
         self.folderID = folderID
@@ -160,7 +162,9 @@ struct FolderView: View {
                     ProgressView()
                 } else {
                     ContentUnavailableView("Search Your Attic", systemImage: "magnifyingglass",
-                                           description: Text("Find files and folders by name, anywhere in your Attic."))
+                                           description: self.model.account?.supports(.contentSearch) == true
+                                               ? Text("Find files and folders by name, and files by the words inside them, anywhere in your Attic.")
+                                               : Text("Find files and folders by name, anywhere in your Attic."))
                 }
             } else if self.folder.results?.isEmpty == true, !self.folder.isSearching {
                 ContentUnavailableView.search(text: self.query)
@@ -214,6 +218,27 @@ struct FolderView: View {
                 } label: {
                     Label("Add", systemImage: "plus")
                 }
+            }
+            // Secondary actions go in the toolbar's own ⋯ menu.
+            if self.model.account?.supports(.deletedItems) == true {
+                ToolbarItem(placement: .secondaryAction) {
+                    Button("Deleted Items", systemImage: "trash") { self.showingDeleted = true }
+                }
+            }
+            if self.model.account?.supports(.rewind) == true {
+                ToolbarItem(placement: .secondaryAction) {
+                    Button("Rewind Folder…", systemImage: "clock.arrow.circlepath") { self.rewinding = true }
+                }
+            }
+        }
+        .sheet(isPresented: self.$showingDeleted) {
+            DeletedItemsView(folderID: self.folderID, folderName: self.title) {
+                Task { await self.folder.load(self.model.client) }
+            }
+        }
+        .sheet(isPresented: self.$rewinding) {
+            RewindView(folderID: self.folderID, folderName: self.title) {
+                Task { await self.folder.load(self.model.client) }
             }
         }
         .fileImporter(isPresented: self.$importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
@@ -421,11 +446,7 @@ struct ItemRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: self.symbol)
-                .font(.title2)
-                .foregroundStyle(self.item.kind == .folder ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                .frame(width: 34)
-                .accessibilityHidden(true)
+            ItemThumbnail(item: self.item)
             VStack(alignment: .leading, spacing: 2) {
                 if let editingName, let focus {
                     TextField("Name", text: editingName, selection: self.selection ?? .constant(nil))
@@ -437,16 +458,17 @@ struct ItemRow: View {
                     Text(self.item.name).lineLimit(1).truncationMode(.middle)
                 }
                 Text(self.detail).font(.caption).foregroundStyle(.secondary)
+                if let snippet = self.item.snippet {
+                    Text(verbatim: "…\(snippet)…")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
             }
             Spacer()
             if self.isDownloading { ProgressView() }
         }
         .contentShape(.rect)
-    }
-
-    private var symbol: String {
-        if self.item.kind == .folder { return self.item.isShared ? "folder.fill.badge.person.crop" : "folder.fill" }
-        return Self.symbol(forFileNamed: self.item.name)
     }
 
     /// The SF Symbol for a file, from its name's extension.

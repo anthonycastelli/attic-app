@@ -420,6 +420,33 @@ public final class AtticClient: Sendable {
         try await self.call("POST", Endpoint.restoreTrash(id))
     }
 
+    // MARK: Recovery
+
+    /// What was deleted from a folder and is still in the trash, newest first.
+    public func deletedItems(in folderID: UUID) async throws -> [TrashEntryDTO] {
+        try await self.get([TrashEntryDTO].self, Endpoint.deletedItems(folderID))
+    }
+
+    /// Works out (`dryRun`) or makes the changes that put a folder back as it was at `date`.
+    public func rewind(_ folderID: UUID, to date: Date, dryRun: Bool) async throws -> RewindPlan {
+        try await self.call("POST", Endpoint.rewind(folderID), body: RewindRequest(date: date, dryRun: dryRun))
+    }
+
+    // MARK: Thumbnails
+
+    /// A JPEG of the file at most `size` pixels a side, or nil when the server has none
+    /// to draw (not a photo, video, PDF or song, or a server without thumbnails).
+    public func thumbnail(of id: UUID, version: Int64, size: ThumbnailSize = .small) async throws -> Data? {
+        let (data, response) = try await self.perform { base in
+            var url = base.appending(path: Endpoint.thumbnail(id))
+            url.append(queryItems: [URLQueryItem(name: "size", value: size.rawValue), URLQueryItem(name: "v", value: String(version))])
+            return URLRequest(url: url)
+        }
+        if response.statusCode == 404 { return nil }
+        guard (200..<300).contains(response.statusCode) else { throw Self.error(data: data, status: response.statusCode) }
+        return data
+    }
+
     // MARK: Sync
 
     /// The current anchor, without any changes: where a new device starts.

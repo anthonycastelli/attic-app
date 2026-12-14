@@ -50,6 +50,18 @@
           }
         }
       }
+    },
+    "NSPhotoLibraryUsageDescription" : {
+      "comment" : "Shown when the system asks to allow access to Photos, for Camera Uploads.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attic backs up your photos and videos to your own server when you turn on Camera Uploads."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

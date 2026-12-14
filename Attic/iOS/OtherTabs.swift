@@ -256,6 +256,7 @@ struct AccountTab: View {
                     } footer: {
                         Text("Browse and save to Attic from any app, under Locations in Files.")
                     }
+                    CameraUploadsSection()
                     LinkExpirySection()
                     if account.user.role.isAdmin {
                         Section {

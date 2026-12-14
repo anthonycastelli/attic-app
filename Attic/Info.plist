@@ -4,6 +4,10 @@
 <dict>
 	<key>AtticAppGroup</key>
 	<string>$(ATTIC_APP_GROUP)</string>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.anthony.Attic.camera-uploads</string>
+	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
@@ -46,6 +50,12 @@
 	<string>Attic uses the camera to scan the sign-in code from your server.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Attic finds your server on this network and connects straight to it when you're at home.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Attic backs up your photos and videos to your own server when you turn on Camera Uploads.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>processing</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>
