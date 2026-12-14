@@ -9,6 +9,21 @@ Releasing renames Unreleased to the version and date and sets `MARKETING_VERSION
 
 ## [Unreleased]
 
+### Added
+
+- Spotlight finds everything in Attic, on the Mac and in the Files app, including files in
+  folders you never opened on that device. Needs an Attic server newer than 0.2.0, and a
+  big library takes a while to index the first time.
+- **Manage Storage** in Account (iPhone) and Settings › Account (Mac) shows what takes up your
+  space by kind of file, then duplicates, old videos and your largest files, to move to the
+  trash.
+- Shortcuts and Siri: **Upload to Attic** (into the folder you choose), **Get Attic Link**
+  and **Get Space Left in Attic**.
+- Widgets for the Home Screen, Lock Screen and the Mac desktop: storage left, and the files
+  that changed most recently with how many Activity notifications are new.
+- On the Mac, Settings › Sync lists everything kept downloaded on this Mac, to stop keeping
+  or add to with **Keep Downloaded…**.
+
 ## [0.1.0] - 2026-12-14
 
 The first release. On the Mac, Attic lives in the menu bar and puts your server in Finder

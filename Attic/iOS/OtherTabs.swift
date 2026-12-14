@@ -277,6 +277,9 @@ struct AccountTab: View {
                         .padding(.vertical, 4)
                         .accessibilityElement(children: .combine)
                         QuotaBar(user: account.user)
+                        if account.supports(.storageReport) {
+                            NavigationLink("Manage Storage") { StorageView() }
+                        }
                     }
                     if self.model.differentServerHost == nil {
                         SignInMethodsSection()

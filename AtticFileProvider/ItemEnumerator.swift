@@ -4,9 +4,10 @@ import FileProvider
 
 /// Lists a folder page by page, and reports changes for the working set.
 ///
-/// Changes come from the server's change feed, reported through the working set: every
-/// item this device has seen is in it, so folder enumerators report no changes of their
-/// own and simply hand back the current anchor.
+/// The working set holds every item, listed from the server's index, so Spotlight and the
+/// Files app's search find what's in folders this device never opened. Changes come from
+/// the server's change feed, reported through the working set, so folder enumerators
+/// report no changes of their own and simply hand back the current anchor.
 final class ItemEnumerator: NSObject, NSFileProviderEnumerator, @unchecked Sendable {
     let container: NSFileProviderItemIdentifier
     let client: AtticClient
@@ -41,9 +42,21 @@ final class ItemEnumerator: NSObject, NSFileProviderEnumerator, @unchecked Senda
         self.run {
             do {
                 switch self.container {
-                case .workingSet, .trashContainer:
-                    // The working set fills in through changes; the trash is the server's own.
+                case .trashContainer:
+                    // The trash is the server's own.
                     observer.finishEnumerating(upTo: nil)
+                case .workingSet:
+                    let cursor = isInitial ? nil : PageCursor.cursor(from: pageData)
+                    let page: ChildrenPage
+                    do {
+                        page = try await self.client.index(cursor: cursor)
+                    } catch let error as AtticClientError where error.status == 404 {
+                        // A server without the index: the working set fills in through changes.
+                        observer.finishEnumerating(upTo: nil)
+                        return
+                    }
+                    observer.didEnumerate(page.items.map { FileProviderItem($0, identifiers: self.identifiers) })
+                    observer.finishEnumerating(upTo: page.nextCursor.map { NSFileProviderPage(PageCursor.data($0)) })
                 default:
                     guard let id = self.identifiers.id(for: self.container) else {
                         throw NSFileProviderError(.noSuchItem)
@@ -69,6 +82,11 @@ final class ItemEnumerator: NSObject, NSFileProviderEnumerator, @unchecked Senda
             }
             guard self.container == .workingSet else {
                 observer.finishEnumeratingChanges(upTo: anchor, moreComing: false)
+                return
+            }
+            // Made before the working set listed everything: have the system list it again.
+            guard start.generation >= SyncAnchor.currentGeneration else {
+                observer.finishEnumeratingWithError(NSFileProviderError(.syncAnchorExpired))
                 return
             }
             // Items whose download policy changed here, reported again so the system sees it.

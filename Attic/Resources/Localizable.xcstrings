@@ -4,12 +4,24 @@
     "" : {
       "shouldTranslate" : false
     },
+    "%@" : {},
     "%@ (%lld)" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ (%2$lld)"
+          }
+        }
+      }
+    },
+    "%@ extra" : {},
+    "%@ left in Attic. You've used %@ of %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ left in Attic. You've used %2$@ of %3$@."
           }
         }
       }
@@ -24,6 +36,17 @@
         }
       }
     },
+    "%@ of %@ used" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of %2$@ used"
+          }
+        }
+      }
+    },
+    "%@ used" : {},
     "%@ · %@" : {
       "localizations" : {
         "en" : {
@@ -107,6 +130,7 @@
     },
     "Apple didn't return a sign-in. Try again." : {},
     "Applies to new links from Copy Attic Link on all your devices. Links you've already made keep their dates." : {},
+    "Archives" : {},
     "Asked. Attic checks again when you're home." : {},
     "At home" : {},
     "At home, Attic talks straight to your server, so files move at the speed of your network. macOS asks once whether Attic may do that. It covers Finder and the right-click actions too." : {},
@@ -114,6 +138,8 @@
     "Attic" : {
       "shouldTranslate" : false
     },
+    "Attic Folder" : {},
+    "Attic Item" : {},
     "Attic checks your server's certificate on every connection. At home it must match the one this device saw when you signed in." : {},
     "Attic isn't set up yet." : {},
     "Attic needs access to your photos. Turn it on in Settings › Apps › Attic › Photos." : {},
@@ -147,6 +173,7 @@
     "Change…" : {},
     "Choose a password" : {},
     "Choose a password:" : {},
+    "Choose files or folders in Attic to keep on this Mac." : {},
     "Choose what appears when you right-click something in Attic." : {},
     "Choose your server to keep your files in Finder and share them with a link." : {},
     "Close" : {},
@@ -167,11 +194,13 @@
     "Copied" : {},
     "Copy" : {},
     "Copy Link" : {},
+    "Couldn't Load Storage" : {},
     "Couldn't Make the Link" : {},
     "Couldn't Restore" : {},
     "Couldn't Rewind" : {},
     "Couldn't Send" : {},
     "Couldn't Turn Off the Link" : {},
+    "Counts until it's emptied, on its own after 30 days" : {},
     "Create Link" : {},
     "Created" : {},
     "Default" : {},
@@ -181,16 +210,20 @@
     "Deleted from %@" : {},
     "Devices" : {},
     "Different server" : {},
+    "Documents" : {},
     "Done" : {},
     "Downloaded" : {},
     "Downloading" : {},
     "Downloads" : {},
+    "Duplicates" : {},
+    "Earlier versions" : {},
     "Editor" : {},
     "Empty Folder" : {},
     "Enter an address like attic.example.com." : {},
     "Enter the six-digit code from your authenticator app." : {},
     "Everyone on this server already has this folder." : {},
     "Everything downloads ahead and works offline. Uses space on this device." : {},
+    "Everything in your own folders counts, including earlier versions and the trash. Shared folders count toward the person who owns them." : {},
     "Everything stays on your own server as ordinary files and folders. Each person in the family has their own space, and shared folders for the rest." : {},
     "Expires" : {},
     "File request" : {},
@@ -213,7 +246,12 @@
     "Free on disk" : {},
     "GB" : {},
     "General" : {},
+    "Get Attic Link" : {},
+    "Get Link" : {},
+    "Get Space Left in Attic" : {},
     "Get Started" : {},
+    "Get the link to ${item}" : {},
+    "Gets the link to a file or folder in Attic, for anyone you send it to." : {},
     "Go back to an earlier version" : {},
     "Google" : {
       "shouldTranslate" : false
@@ -227,7 +265,9 @@
     "How this device reaches your server at home and away." : {},
     "If macOS asks, allow Attic under System Settings › General › Login Items & Extensions." : {},
     "If your Attic has a short domain set up, Copy Link gives the short address." : {},
+    "In %@" : {},
     "In %lld days" : {},
+    "In My Attic" : {},
     "Include Videos" : {},
     "Invite" : {},
     "Invite %@" : {},
@@ -239,10 +279,16 @@
     "Invited" : {},
     "It goes back to how it was on %@." : {},
     "It stops syncing until someone signs in on it again with the password." : {},
+    "Item" : {},
     "Join" : {},
     "Join %@" : {},
     "Join %@'s Attic" : {},
+    "Keep Downloaded" : {},
+    "Keep Downloaded…" : {},
     "Kept both versions" : {},
+    "Kept on This Mac" : {},
+    "Kept when files change, so you can go back" : {},
+    "Largest Files" : {},
     "Last used %@" : {},
     "Leave this on if someone else might know the old password. Two-factor and connected Google or Apple accounts don't change." : {},
     "Link copied" : {},
@@ -253,12 +299,18 @@
     "Looking for Attic on this network…" : {},
     "Looking for new photos" : {},
     "Looking on this network…" : {},
+    "Manage Storage" : {},
+    "Manage Storage…" : {},
     "Manage on the Web" : {},
     "Member" : {},
+    "Modified" : {},
     "More" : {},
+    "Move to Trash" : {},
     "Move to the trash" : {},
+    "Move “%@” to the trash?" : {},
     "Moved" : {},
     "Moved to Trash" : {},
+    "Music" : {},
     "My Attic" : {},
     "Name" : {},
     "Network" : {},
@@ -287,12 +339,15 @@
     "Nothing Shared Yet" : {},
     "Nothing Starred" : {},
     "Nothing deleted from this folder is still in the trash." : {},
+    "Nothing here yet." : {},
     "Nothing in this folder changed since then." : {},
+    "Nothing yet. Choose Keep Downloaded on a file or folder in Finder, or add one here." : {},
     "Notifications" : {},
     "Notifications are off for Attic in Settings." : {},
     "Now" : {},
     "Now using" : {},
     "OK" : {},
+    "Old Videos" : {},
     "On This Network" : {},
     "On This iPhone" : {},
     "On this %@" : {},
@@ -304,6 +359,7 @@
     "Open System Settings" : {},
     "Open the Admin Console" : {},
     "Optional" : {},
+    "Other" : {},
     "Owner" : {},
     "Passkeys" : {},
     "Password" : {},
@@ -353,6 +409,7 @@
     "Send anyone a link to a file or folder. Give it an expiry date or a password, or let people view without downloading." : {},
     "Send them this link. It opens in any browser, where they choose a password; then they sign in to Attic on their devices." : {},
     "Send this link to the people you want files from. Turn it off any time in Shared." : {},
+    "Sends files to your Attic, into the folder you choose." : {},
     "Server" : {},
     "Server Address" : {},
     "Server certificate" : {},
@@ -373,6 +430,7 @@
     "Shared folders, comments and mentions" : {},
     "Shared links and the web pages now show photos, video, music, PDFs, text and Markdown right in the browser, with Picture in Picture for video." : {},
     "Share…" : {},
+    "Shortcut upload %lld" : {},
     "Shorter Links" : {},
     "Show Attic in the menu bar" : {},
     "Show in Files" : {},
@@ -384,6 +442,7 @@
     "Sign Out" : {},
     "Sign Out of This Device…" : {},
     "Sign Out…" : {},
+    "Sign in to Attic first, in the Attic app." : {},
     "Sign in with Google" : {},
     "Sign out %@?" : {},
     "Sign out of Attic on this device?" : {},
@@ -402,19 +461,26 @@
     },
     "Signed in with %@. Enter the code from your authenticator app to finish." : {},
     "Signed in with %@. Enter the six-digit code from your authenticator app to finish." : {},
+    "Size" : {},
     "Something went wrong" : {},
+    "Space Left" : {},
     "Star" : {},
     "Starred" : {},
     "Starting…" : {},
+    "Stop Keeping" : {},
     "Storage" : {},
     "Storage limit" : {},
     "Swipe left on someone to send a new invite link or set a new password." : {},
     "Sync" : {},
     "Sync is paused." : {},
     "Takes no space until you open a file. Mac frees space on its own when needed." : {},
+    "Tells you how much space you've used in Attic and how much is left." : {},
     "The address your Attic's owner gave you, or the invite link they sent, such as attic.example.com/join/ABCD-EFGH." : {},
+    "The same file in more than one place, %@ in extra copies. The oldest copy is listed first." : {},
     "The search button at the end of the tab bar finds files and folders by name anywhere in your Attic." : {},
     "The two passwords don't match." : {},
+    "There isn't enough space on Attic for that." : {},
+    "These download ahead and work offline, whatever the setting above. Stop keeping one and it frees its space; it stays in Attic and downloads again when opened." : {},
     "They sign in with the username. You'll get a link to send them next." : {},
     "They'll see the folder at the top of their Attic. Editors can change files; viewers can only open them." : {},
     "This device" : {},
@@ -422,6 +488,7 @@
     "This folder is inside a shared folder, so it's shared with the same people. Open the shared folder to change who has it." : {},
     "Tomorrow" : {},
     "Touch and hold a file or folder and choose Star to keep it here, on all your devices." : {},
+    "Trash" : {},
     "Try Again" : {},
     "Turn Off" : {},
     "Turn Off Link" : {},
@@ -435,8 +502,20 @@
     "Until I Turn It Off" : {},
     "Up to date" : {},
     "Up to date · %@" : {},
+    "Upload ${files} to ${folder}" : {},
     "Upload Files…" : {},
+    "Upload to Attic" : {},
     "Uploaded" : {},
+    "Uploaded ^[%lld file](inflect: true) to %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Uploaded ^[%1$lld file](inflect: true) to %2$@."
+          }
+        }
+      }
+    },
     "Uploading" : {},
     "Uploading %lld files · %@" : {
       "localizations" : {
@@ -457,6 +536,8 @@
     "Username:" : {},
     "Verified" : {},
     "Version History… is hidden. It stays in File Info and on the web." : {},
+    "Videos" : {},
+    "Videos nobody has changed in over a year, largest first." : {},
     "Viewer" : {},
     "Waiting for Wi-Fi" : {},
     "Waiting for your answer…" : {},
@@ -464,6 +545,7 @@
     "What's New in Attic" : {},
     "When someone adds files to a folder you share, comments on your files, mentions you, or sends files to your request." : {},
     "When someone adds files to a folder you share, comments, mentions you, or sends files to your request. iOS decides when Attic can check, so they can arrive late. Open Attic to see the latest." : {},
+    "Where the files go. The top of your Attic if you leave it empty." : {},
     "Whether files take space on this device, and pausing sync." : {},
     "While paused, files you've downloaded stay readable and changes wait until you resume." : {},
     "Who you're signed in as, your storage, and the devices signed in to your account." : {},
@@ -474,10 +556,12 @@
     "Works once, for 14 days. They can also paste the link or type the code into Attic." : {},
     "Works only on your home network until remote access is set up." : {},
     "Yesterday" : {},
+    "You can restore it from the trash for 30 days. Its space is freed once the trash is emptied." : {},
     "You were invited to %@. Choose a password for your account; it goes only to your server." : {},
     "You were invited. Choose a password for your account on %@." : {},
     "You won't be able to sign in with it until you connect it again." : {},
     "You'll confirm with your two-factor code next, if you set one up. Your password goes only to your server." : {},
+    "You've used %@ in Attic." : {},
     "Your Links" : {},
     "Your account has no top folder yet." : {},
     "Your family's files, kept on a computer you own at home, and there on your iPhone wherever you are." : {},
@@ -486,6 +570,17 @@
     "Your password goes only to your own server. This Mac appears in Account › Devices as “%@”, where you can sign it out." : {},
     "Your server allows links up to %lld days." : {},
     "Yours, at Home" : {},
+    "^[%lld copy](inflect: true) · %@ each" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "^[%1$lld copy](inflect: true) · %2$@ each"
+          }
+        }
+      }
+    },
+    "^[%lld file](inflect: true)" : {},
     "^[%lld file](inflect: true) received" : {},
     "and %lld more" : {},
     "attic.example.com" : {
@@ -507,7 +602,8 @@
       }
     },
     "shared" : {},
-    "untitled folder" : {}
+    "untitled folder" : {},
+    "“%@” isn't in Attic." : {}
   },
   "version" : "1.0"
 }

@@ -11,6 +11,10 @@ struct AtticKitTests {
         #expect(decoded == anchor)
         #expect(SyncAnchor(data: Data("garbage".utf8)) == nil)
         #expect(SyncAnchor(seq: 1, serverID: SampleData.serverID) < anchor)
+        #expect(decoded.generation == SyncAnchor.currentGeneration)
+        // Anchors from before the working set listed everything are an older generation.
+        let old = try #require(SyncAnchor(data: Data("\(SampleData.serverID.uuidString):77".utf8)))
+        #expect(old.seq == 77 && old.generation == 1)
     }
 
     @Test func pageCursorsTreatEmptyAsTheStart() {

@@ -2,6 +2,7 @@ import AtticAPI
 import AtticKit
 import Foundation
 import Observation
+import WidgetKit
 
 /// What the app knows: whether it's signed in, which address it's using, and the
 /// person's account. One per process.
@@ -156,6 +157,8 @@ final class AppModel {
         guard let client else { return }
         do {
             self.account?.user = try await client.me()
+            // The storage and recent-files widgets show what just changed.
+            WidgetCenter.shared.reloadAllTimelines()
         } catch {
             await self.handle(error)
         }

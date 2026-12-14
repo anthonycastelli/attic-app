@@ -22,6 +22,14 @@ public enum DownloadPolicy {
         (defaults.dictionary(forKey: self.key)?[id.uuidString] as? String).flatMap(Choice.init(rawValue:))
     }
 
+    /// Every item set to Keep Downloaded, for the list in Settings.
+    public static func kept(defaults: UserDefaults = AppGroup.defaults) -> [UUID] {
+        (defaults.dictionary(forKey: self.key) ?? [:])
+            .filter { $0.value as? String == Choice.keep.rawValue }
+            .keys
+            .compactMap(UUID.init(uuidString:))
+    }
+
     /// Sets an item's choice, or clears it with `nil` so the item follows its folder again.
     public static func set(_ choice: Choice?, for id: UUID, defaults: UserDefaults = AppGroup.defaults) {
         var choices = defaults.dictionary(forKey: self.key) ?? [:]

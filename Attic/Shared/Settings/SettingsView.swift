@@ -76,6 +76,7 @@ struct AccountSettings: View {
     @Environment(AppModel.self) private var model
     @State private var devices: [DeviceDTO] = []
     @State private var confirmingSignOut = false
+    @State private var showingStorage = false
     /// Another device about to be signed out: it can't be undone from here, so it asks.
     @State private var signingOut: DeviceDTO?
 
@@ -86,6 +87,20 @@ struct AccountSettings: View {
                 LabeledContent("Username", value: account.user.username)
                 LabeledContent("Server", value: account.serverName)
                 QuotaBar(user: account.user)
+                if account.supports(.storageReport) {
+                    Button("Manage Storage…") { self.showingStorage = true }
+                }
+            }
+            .sheet(isPresented: self.$showingStorage) {
+                NavigationStack {
+                    StorageView()
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Done") { self.showingStorage = false }
+                            }
+                        }
+                }
+                .frame(minWidth: 520, minHeight: 560)
             }
             SignInMethodsSection()
             LinkExpirySection()
@@ -169,6 +184,7 @@ struct SyncSettings: View {
         } footer: {
             Text("While paused, files you've downloaded stay readable and changes wait until you resume.")
         }
+        KeptDownloadsSection()
         #endif
     }
 }

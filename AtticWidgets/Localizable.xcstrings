@@ -1,0 +1,41 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ left" : {},
+    "%@ of %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of %2$@"
+          }
+        }
+      }
+    },
+    "%@ used" : {},
+    "%@ · %@ ago" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@ ago"
+          }
+        }
+      }
+    },
+    "Attic" : {
+      "shouldTranslate" : false
+    },
+    "Attic Storage" : {},
+    "Files that changed most recently, yours and in folders shared with you." : {},
+    "Files you and others change show up here." : {},
+    "How much space you've used, and how much is left." : {},
+    "Recent" : {},
+    "Recent in Attic" : {},
+    "Sign in to Attic" : {},
+    "^[%lld new](inflect: true)" : {},
+    "left" : {},
+    "used" : {}
+  },
+  "version" : "1.0"
+}

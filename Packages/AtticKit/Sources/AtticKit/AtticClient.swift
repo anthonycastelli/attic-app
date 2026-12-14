@@ -13,6 +13,15 @@ public enum AtticClientError: Error, Sendable, Equatable {
     case differentServer(host: String)
     case invalidResponse(status: Int)
 
+    /// The HTTP status the server answered with, if it answered.
+    public var status: Int? {
+        switch self {
+        case let .api(_, _, _, status): status
+        case let .invalidResponse(status): status
+        default: nil
+        }
+    }
+
     public var code: APIErrorCode? {
         if case let .api(code, _, _, _) = self { code } else { nil }
     }

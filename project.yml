@@ -43,6 +43,7 @@ targets:
       - package: HouseKit
       - target: AtticFileProvider
       - target: AtticFileProviderUI
+      - target: AtticWidgets
     entitlements:
       path: Attic/Attic.entitlements
       properties:
@@ -210,6 +211,43 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.anthony.Attic.FileProviderUI
         PRODUCT_NAME: AtticFileProviderUI
         ENABLE_HARDENED_RUNTIME: YES
+
+  # Home Screen, Lock Screen and desktop widgets: storage left and recent files.
+  AtticWidgets:
+    type: app-extension
+    supportedDestinations: [macOS, iOS]
+    sources:
+      - path: AtticWidgets
+    dependencies:
+      - package: AtticKit
+        product: AtticKit
+      - package: AtticAPI
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    entitlements:
+      path: AtticWidgets/AtticWidgets.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.application-groups: [$(ATTIC_APP_GROUP)]
+        keychain-access-groups: [$(AppIdentifierPrefix)com.anthony.Attic]
+    info:
+      path: AtticWidgets/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDisplayName: Attic
+        CFBundleName: Attic
+        # Read by AppGroup in AtticKit: the group's name differs on iOS and the Mac.
+        AtticAppGroup: $(ATTIC_APP_GROUP)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.anthony.Attic.Widgets
+        PRODUCT_NAME: AtticWidgets
+        ENABLE_HARDENED_RUNTIME: YES
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
 
 schemes:
   Attic:
