@@ -27,6 +27,13 @@ public enum ActivityLog {
         public var kind: Kind
         public var name: String
         public var at: Date
+
+        public init(id: UUID = UUID(), kind: Kind, name: String, at: Date) {
+            self.id = id
+            self.kind = kind
+            self.name = name
+            self.at = at
+        }
     }
 
     static let key = "activity"

@@ -251,3 +251,41 @@ struct HoverRowButtonStyle: ButtonStyle {
         }
     }
 }
+
+#if DEBUG
+    import AtticSampleData
+
+    #Preview("Welcome") {
+        WelcomeView()
+            .environment(PreviewData.signedOut)
+    }
+
+    #Preview("Sign in") {
+        WelcomeView(step: .signIn, signIn: PreviewData.signIn)
+            .environment(PreviewData.signedOut)
+    }
+
+    #Preview("Connect") {
+        ConnectView(signIn: SignInModel(), onContinue: {})
+            .environment(PreviewData.signedOut)
+            .frame(width: 460)
+    }
+
+    #Preview("Server row") {
+        VStack {
+            ServerRow(probe: SampleData.probe, isSelected: true)
+            ServerRow(probe: SampleData.probe, isSelected: false)
+        }
+        .padding()
+        .frame(width: 400)
+    }
+
+    #Preview("Hover row") {
+        Button {} label: {
+            Text(verbatim: "Smith Family Attic").frame(maxWidth: .infinity, alignment: .leading).padding(8)
+        }
+        .buttonStyle(HoverRowButtonStyle())
+        .padding()
+        .frame(width: 300)
+    }
+#endif

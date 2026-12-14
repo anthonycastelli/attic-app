@@ -426,3 +426,10 @@ struct CameraUploadsSection: View {
         }
     }
 }
+
+#if DEBUG
+    #Preview {
+        Form { CameraUploadsSection() }
+            .environment(PreviewData.model)
+    }
+#endif

@@ -67,3 +67,10 @@ struct ActivityAlertsSection: View {
         #endif
     }
 }
+
+#if DEBUG
+    #Preview {
+        Form { ActivityAlertsSection() }
+            .formStyle(.grouped)
+    }
+#endif

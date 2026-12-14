@@ -628,3 +628,32 @@ struct RecentsSection: View {
     }
 }
 
+
+#if DEBUG
+    import AtticSampleData
+
+    #Preview("Files") {
+        FilesTab()
+            .environment(PreviewData.model)
+    }
+
+    #Preview("Folder") {
+        NavigationStack {
+            FolderView(folderID: PreviewData.folder.id, title: PreviewData.folder.name)
+        }
+        .environment(PreviewData.model)
+    }
+
+    #Preview("Rows") {
+        List {
+            ForEach(SampleData.rootChildren) { item in
+                ItemRow(item: item, isDownloading: false)
+            }
+            ItemRow(item: PreviewData.file, isDownloading: true)
+        }
+    }
+
+    #Preview("Recents") {
+        List { RecentsSection(entries: PreviewData.recents) }
+    }
+#endif

@@ -441,3 +441,32 @@ struct SetPasswordSheet: View {
         #endif
     }
 }
+
+#if DEBUG
+    import AtticSampleData
+
+    #Preview("Admin") {
+        Form { AdminSettings() }
+            .formStyle(.grouped)
+            .environment(PreviewData.model)
+    }
+
+    #Preview("Person") {
+        List {
+            PersonRow(user: SampleData.user)
+            PersonRow(user: SampleData.riley)
+        }
+    }
+
+    #Preview("Invite ready") {
+        InviteLinkSheet(invite: PreviewData.invite)
+    }
+
+    #Preview("Invite") {
+        InviteSheet { _ in nil }
+    }
+
+    #Preview("Set password") {
+        SetPasswordSheet(user: SampleData.riley) { _, _ in nil }
+    }
+#endif

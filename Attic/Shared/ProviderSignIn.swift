@@ -159,3 +159,15 @@ struct PasskeySignInButton: View {
         .buttonBorderShape(.roundedRectangle(radius: 6))
     }
 }
+
+#if DEBUG
+    #Preview {
+        VStack(spacing: 12) {
+            AppleSignInButton(onRequest: { _ in }, onCompletion: { _ in })
+            GoogleSignInButton(action: {})
+            PasskeySignInButton(action: {})
+        }
+        .padding()
+        .frame(width: 320)
+    }
+#endif

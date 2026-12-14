@@ -58,7 +58,7 @@ let package = Package(
         ),
         .target(
             name: "AtticSampleData",
-            dependencies: ["AtticKit"],
+            dependencies: ["AtticKit", .product(name: "AtticAPI", package: "AtticAPI")],
             swiftSettings: modelSettings,
         ),
         .testTarget(

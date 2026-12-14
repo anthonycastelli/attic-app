@@ -36,6 +36,9 @@ targets:
         product: AtticKit
       - package: AtticKit
         product: AtticUI
+      # Fixtures for the views' previews.
+      - package: AtticKit
+        product: AtticSampleData
       - package: AtticAPI
       - package: HouseKit
       - target: AtticFileProvider
@@ -74,6 +77,8 @@ targets:
             CFBundleURLSchemes: [attic]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        # iPad multitasking needs every orientation, upside down included.
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.anthony.Attic
@@ -159,6 +164,8 @@ targets:
     dependencies:
       - package: AtticKit
         product: AtticKit
+      - package: AtticKit
+        product: AtticSampleData
       - package: AtticAPI
       - sdk: FileProviderUI.framework
     entitlements:

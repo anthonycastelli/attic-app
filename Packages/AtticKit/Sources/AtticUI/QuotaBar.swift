@@ -51,3 +51,18 @@ public struct QuotaBar: View {
         }
     }
 }
+
+#Preview {
+    let user = { (used: Int64) in
+        UserDTO(
+            id: UUID(), username: "alex", displayName: "Alex Smith", email: nil, role: .owner,
+            quotaBytes: 200_000_000_000, usedBytes: used, canSharePublic: true, status: .active,
+            rootItemID: UUID(), lastSeenAt: nil,
+        )
+    }
+    return Form {
+        QuotaBar(user: user(60_000_000_000))
+        QuotaBar(user: user(185_000_000_000))
+        QuotaBar(user: user(199_500_000_000))
+    }
+}

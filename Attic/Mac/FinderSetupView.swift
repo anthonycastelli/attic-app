@@ -88,3 +88,10 @@ struct FinderSetupView: View {
         }
     }
 }
+
+#if DEBUG
+    #Preview {
+        FinderSetupView(onBack: {}, onFinish: {})
+            .environment(PreviewData.model)
+    }
+#endif

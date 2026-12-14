@@ -121,3 +121,10 @@ struct SignInView: View {
         if let client { await self.onSignedIn(client) }
     }
 }
+
+#if DEBUG
+    #Preview {
+        SignInView(signIn: PreviewData.signIn, onBack: {}, onSignedIn: { _ in })
+            .frame(width: 460)
+    }
+#endif

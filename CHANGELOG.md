@@ -68,6 +68,8 @@ iPad it's a file browser with Files app support, sharing, activity and account t
 
 ### Fixed
 
+- Attic on iPad turns to every orientation, upside down included, as Split View and
+  Stage Manager need.
 - On the Mac, Settings and the Welcome window open in front and ready to use, instead of
   behind other apps and greyed out. Attic shows in the Dock while one of them is open.
 - Recent Activity and the Activity tab show renames, moves, new folders and deletions, not

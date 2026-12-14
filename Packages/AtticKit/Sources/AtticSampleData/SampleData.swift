@@ -71,4 +71,104 @@ public enum SampleData {
         item("Recipes.numbers", size: 1_100_000, modified: -1_000_000),
         item("Scans", kind: .folder, modified: -6_000_000),
     ]
+
+    // MARK: For previews
+
+    /// A client for the sample account that keeps its tokens apart from the real sign-in
+    /// (its own keychain service and a temporary folder), so a preview can never sign the
+    /// app out or in. It has no tokens: anything it asks the server for fails.
+    public static let client = AtticClient(
+        account: account,
+        store: AccountStore(
+            keychain: Keychain(service: "com.anthony.Attic.sample-data"),
+            directory: FileManager.default.temporaryDirectory.appending(path: "AtticSampleData"),
+        ),
+    )
+
+    public static let serverInfo = ServerInfo(
+        serverID: serverID,
+        name: "Smith Family Attic",
+        version: "0.2.0",
+        apiVersion: 1,
+        lanURL: account.lanURL,
+        remoteURL: account.remoteURL,
+        publicLinksEnabled: true,
+        mcpEnabled: false,
+        lanCertificatePin: nil,
+        signInProviders: [.apple, .google],
+        passkeys: true,
+    )
+
+    public static let probe = ServerProbe(url: URL(string: "https://attic.local")!, info: serverInfo, isPubliclyTrusted: false)
+
+    public static let riley = UserDTO(
+        id: UUID(uuidString: "00000000-0000-4000-8000-0000000000F2")!,
+        username: "riley",
+        displayName: "Riley Smith",
+        email: nil,
+        role: .member,
+        quotaBytes: 50_000_000_000,
+        usedBytes: 47_500_000_000,
+        canSharePublic: false,
+        status: .active,
+        rootItemID: UUID(),
+        lastSeenAt: now.addingTimeInterval(-7200),
+    )
+
+    public static func link(
+        to item: ItemDTO = rootChildren[2], isFileRequest: Bool = false, maxDownloads: Int? = nil,
+    ) -> ShareLinkDTO {
+        ShareLinkDTO(
+            id: UUID(),
+            token: "9FaN0DLI8Wv8FZPh4H1gvx",
+            url: URL(string: "https://attic.smithfamily.net/s/9FaN0DLI")!,
+            itemID: item.id,
+            itemName: item.name,
+            kind: .public,
+            createdBy: "alex",
+            createdAt: now.addingTimeInterval(-86400 * 3),
+            expiresAt: now.addingTimeInterval(86400 * 27),
+            hasPassword: false,
+            requireSignIn: false,
+            allowDownload: maxDownloads != 0,
+            downloadCount: 2,
+            revokedAt: nil,
+            isHomeOnly: false,
+            maxDownloads: maxDownloads,
+            viewCount: 7,
+            lastViewedAt: now.addingTimeInterval(-1800),
+            lastViewedCountry: "US",
+            isFileRequest: isFileRequest,
+            uploadCount: isFileRequest ? 3 : nil,
+        )
+    }
+
+    public static let comments: [CommentDTO] = [
+        CommentDTO(
+            id: UUID(), itemID: rootChildren[3].id, authorName: "Riley Smith", authorUsername: "riley",
+            body: "@alex is this the final one?", createdAt: now.addingTimeInterval(-5400), canDelete: false,
+        ),
+        CommentDTO(
+            id: UUID(), itemID: rootChildren[3].id, authorName: "Alex Smith", authorUsername: "alex",
+            body: "Yes, filed it yesterday.", createdAt: now.addingTimeInterval(-600), canDelete: true,
+        ),
+    ]
+
+    public static let notifications: [NotificationDTO] = [
+        NotificationDTO(
+            id: UUID(), kind: .mention, text: "Riley Smith mentioned you on Taxes 2025.pdf: @alex is this the final one?",
+            itemID: rootChildren[3].id, itemName: "Taxes 2025.pdf", actorName: "Riley Smith", count: 1,
+            createdAt: now.addingTimeInterval(-5400), readAt: nil,
+        ),
+        NotificationDTO(
+            id: UUID(), kind: .fileRequest, text: "Grandma June sent 2 files to Documents",
+            itemID: rootChildren[0].id, itemName: "Documents", actorName: "Grandma June", count: 2,
+            createdAt: now.addingTimeInterval(-9000), readAt: nil,
+        ),
+        NotificationDTO(
+            id: UUID(), kind: .added, text: "Riley Smith added 12 files to Family Photos",
+            itemID: rootChildren[1].id, itemName: "Family Photos", actorName: "Riley Smith", count: 12,
+            createdAt: now.addingTimeInterval(-86400), readAt: now.addingTimeInterval(-80000),
+        ),
+    ]
 }

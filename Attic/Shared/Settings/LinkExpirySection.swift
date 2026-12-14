@@ -83,3 +83,11 @@ struct LinkExpirySection: View {
         }
     }
 }
+
+#if DEBUG
+    #Preview {
+        Form { LinkExpirySection() }
+            .formStyle(.grouped)
+            .environment(PreviewData.model)
+    }
+#endif

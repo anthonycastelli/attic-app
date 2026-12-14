@@ -183,7 +183,7 @@ struct RewindView: View {
                     Text("and \(entries.count - 200) more").foregroundStyle(.secondary)
                 }
             } header: {
-                Text(title) + Text(verbatim: " (\(entries.count))")
+                Text("\(Text(title)) (\(entries.count))")
             }
         }
     }
@@ -251,3 +251,27 @@ struct ItemThumbnail: View {
         return ItemRow.symbol(forFileNamed: self.item.name)
     }
 }
+
+#if DEBUG
+    import AtticSampleData
+
+    #Preview("Deleted items") {
+        DeletedItemsView(folderID: PreviewData.folder.id, folderName: PreviewData.folder.name)
+            .environment(PreviewData.model)
+    }
+
+    #Preview("Rewind") {
+        RewindView(folderID: PreviewData.folder.id, folderName: PreviewData.folder.name)
+            .environment(PreviewData.model)
+    }
+
+    #Preview("Thumbnails") {
+        HStack {
+            ForEach(SampleData.rootChildren.prefix(4)) { item in
+                ItemThumbnail(item: item)
+            }
+        }
+        .padding()
+        .environment(PreviewData.model)
+    }
+#endif

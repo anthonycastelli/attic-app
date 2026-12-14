@@ -213,3 +213,15 @@ final class ServerActivity {
         }
     }
 }
+
+#if DEBUG
+    #Preview("Comments") {
+        CommentsView(item: PreviewData.file)
+            .environment(PreviewData.model)
+    }
+
+    #Preview("Request files") {
+        RequestFilesView(folderID: PreviewData.folder.id, folderName: PreviewData.folder.name)
+            .environment(PreviewData.model)
+    }
+#endif

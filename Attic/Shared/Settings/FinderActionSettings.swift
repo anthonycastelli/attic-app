@@ -51,3 +51,11 @@ struct FinderActionSettings: View {
         }
     }
 }
+
+#if DEBUG
+    #Preview {
+        Form { FinderActionSettings() }
+            .formStyle(.grouped)
+            .environment(PreviewData.model)
+    }
+#endif

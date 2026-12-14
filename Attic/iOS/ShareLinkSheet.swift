@@ -234,3 +234,10 @@ enum PrivateLinkPassword {
         return (0 ..< 3).map { _ in String((0 ..< 4).map { _ in letters.randomElement()! }) }.joined(separator: "-")
     }
 }
+
+#if DEBUG
+    #Preview {
+        ShareLinkSheet(item: PreviewData.file)
+            .environment(PreviewData.model)
+    }
+#endif

@@ -228,3 +228,33 @@ extension DeviceDTO {
         return String(localized: "Last used \(lastSeenAt.formatted(.relative(presentation: .named)))")
     }
 }
+
+#if DEBUG
+    #Preview("Settings") {
+        SettingsView()
+            .environment(PreviewData.model)
+    }
+
+    #Preview("General") {
+        Form { GeneralSettings() }
+            .formStyle(.grouped)
+    }
+
+    #Preview("Account") {
+        Form { AccountSettings() }
+            .formStyle(.grouped)
+            .environment(PreviewData.model)
+    }
+
+    #Preview("Sync") {
+        Form { SyncSettings() }
+            .formStyle(.grouped)
+            .environment(PreviewData.model)
+    }
+
+    #Preview("Network") {
+        Form { NetworkSettings() }
+            .formStyle(.grouped)
+            .environment(PreviewData.model)
+    }
+#endif

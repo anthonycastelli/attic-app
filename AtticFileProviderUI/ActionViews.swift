@@ -391,3 +391,31 @@ struct VersionHistoryView: View {
         .task { self.versions = (try? await self.client.versions(of: self.itemID)) ?? [] }
     }
 }
+
+#if DEBUG
+    import AtticSampleData
+
+    #Preview("Working") {
+        ActionProgress(title: "Making a link…")
+    }
+
+    #Preview("Message") {
+        ActionMessage(title: "Attic is signed out", message: String(localized: "Open Attic to sign in again."), onDone: {})
+    }
+
+    #Preview("Private link") {
+        PrivateLinkView(client: SampleData.client, itemID: SampleData.rootChildren[3].id, onDone: {})
+    }
+
+    #Preview("Share with") {
+        ShareWithView(client: SampleData.client, itemID: SampleData.rootChildren[1].id, onDone: {})
+    }
+
+    #Preview("File info") {
+        FileInfoView(client: SampleData.client, itemID: SampleData.rootChildren[3].id, onDone: {})
+    }
+
+    #Preview("Version history") {
+        VersionHistoryView(client: SampleData.client, itemID: SampleData.rootChildren[4].id, onDone: {})
+    }
+#endif

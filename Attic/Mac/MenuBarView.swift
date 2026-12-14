@@ -226,3 +226,35 @@ extension ActivityLog.Kind {
         }
     }
 }
+
+#if DEBUG
+    import AtticSampleData
+
+    #Preview("Menu bar") {
+        MenuBarView()
+            .environment(PreviewData.model)
+    }
+
+    #Preview("Menu bar, signed out") {
+        MenuBarView()
+            .environment(PreviewData.signedOut)
+    }
+
+    #Preview("Icon") {
+        HStack(spacing: 16) {
+            MenuBarIcon(route: .home(SampleData.account.lanURL!), isSignedIn: true)
+            MenuBarIcon(route: .away(SampleData.account.remoteURL!), isSignedIn: true)
+            MenuBarIcon(route: .offline, isSignedIn: true)
+            MenuBarIcon(route: .offline, isSignedIn: false)
+        }
+        .padding()
+    }
+
+    #Preview("Transfer") {
+        let progress = Progress(totalUnitCount: 100)
+        progress.completedUnitCount = 40
+        return TransferSection(title: "Uploading", progress: progress)
+            .padding()
+            .frame(width: 320)
+    }
+#endif

@@ -357,3 +357,21 @@ struct CodeScanner: UIViewControllerRepresentable {
         }
     }
 }
+
+#if DEBUG
+    #Preview("Welcome") {
+        PhoneWelcomeView()
+            .environment(PreviewData.signedOut)
+    }
+
+    #Preview("Sign in") {
+        NavigationStack {
+            PhoneSignInView(signIn: PreviewData.signIn)
+        }
+        .environment(PreviewData.signedOut)
+    }
+
+    #Preview("Server address") {
+        ServerAddressSheet(signIn: SignInModel(), onConnected: {})
+    }
+#endif

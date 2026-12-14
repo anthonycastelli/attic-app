@@ -52,6 +52,13 @@ public struct ServerProbe: Sendable {
     /// Whether the system trusted the certificate without a pin (a public address). Never
     /// true for plain HTTP.
     public var isPubliclyTrusted: Bool
+
+    public init(url: URL, info: ServerInfo, observedPin: String? = nil, isPubliclyTrusted: Bool) {
+        self.url = url
+        self.info = info
+        self.observedPin = observedPin
+        self.isPubliclyTrusted = isPubliclyTrusted
+    }
 }
 
 /// Talks to one Attic server for the signed-in account.

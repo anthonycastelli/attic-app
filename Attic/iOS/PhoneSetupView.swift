@@ -110,3 +110,10 @@ struct PhoneSetupView: View {
         self.onDone()
     }
 }
+
+#if DEBUG
+    #Preview {
+        PhoneSetupView(onDone: {})
+            .environment(PreviewData.model)
+    }
+#endif

@@ -339,3 +339,31 @@ struct AccountTab: View {
         }
     }
 }
+
+#if DEBUG
+    import AtticSampleData
+
+    #Preview("Shared") {
+        SharedTab()
+            .environment(PreviewData.model)
+    }
+
+    #Preview("Links") {
+        List {
+            LinkRow(link: SampleData.link(), isCopied: false)
+            LinkRow(link: SampleData.link(maxDownloads: 5), isCopied: true)
+            LinkRow(link: SampleData.link(to: PreviewData.folder, isFileRequest: true), isCopied: false)
+        }
+    }
+
+    #Preview("Activity") {
+        ActivityTab()
+            .environment(PreviewData.model)
+            .environment(PreviewData.activity)
+    }
+
+    #Preview("Account") {
+        AccountTab()
+            .environment(PreviewData.model)
+    }
+#endif

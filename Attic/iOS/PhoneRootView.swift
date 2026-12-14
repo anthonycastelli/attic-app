@@ -116,3 +116,25 @@ struct SearchTab: View {
         }
     }
 }
+
+#if DEBUG
+    #Preview("Signed in") {
+        PhoneRootView()
+            .environment(PreviewData.model)
+    }
+
+    #Preview("Signed out") {
+        PhoneRootView()
+            .environment(PreviewData.signedOut)
+    }
+
+    #Preview("Tabs") {
+        PhoneTabsView()
+            .environment(PreviewData.model)
+    }
+
+    #Preview("Search") {
+        SearchTab()
+            .environment(PreviewData.model)
+    }
+#endif

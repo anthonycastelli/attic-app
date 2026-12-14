@@ -73,3 +73,10 @@ struct NetworkAccessView: View {
         }
     }
 }
+
+#if DEBUG
+    #Preview {
+        NetworkAccessView(onBack: {}, onContinue: {})
+            .environment(PreviewData.model)
+    }
+#endif

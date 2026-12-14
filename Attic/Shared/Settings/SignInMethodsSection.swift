@@ -132,3 +132,11 @@ struct SignInMethodsSection: View {
         }
     }
 }
+
+#if DEBUG
+    #Preview {
+        Form { SignInMethodsSection() }
+            .formStyle(.grouped)
+            .environment(PreviewData.model)
+    }
+#endif
