@@ -71,10 +71,17 @@ final class ItemEnumerator: NSObject, NSFileProviderEnumerator, @unchecked Senda
                 observer.finishEnumeratingChanges(upTo: anchor, moreComing: false)
                 return
             }
+            // Items whose download policy changed here, reported again so the system sees it.
+            let pending = DownloadPolicy.takePending()
             do {
+                var local: [ItemDTO] = []
+                for id in pending {
+                    if let item = try? await self.client.item(id) { local.append(item) }
+                }
                 let changes = try await self.client.changes(since: start.seq)
-                if !changes.items.isEmpty {
-                    observer.didUpdate(changes.items.map { FileProviderItem($0, identifiers: self.identifiers) })
+                let updated = local.filter { item in !changes.items.contains { $0.id == item.id } } + changes.items
+                if !updated.isEmpty {
+                    observer.didUpdate(updated.map { FileProviderItem($0, identifiers: self.identifiers) })
                 }
                 if !changes.deletedIDs.isEmpty {
                     observer.didDeleteItems(withIdentifiers: changes.deletedIDs.map(self.identifiers.identifier(for:)))
@@ -82,6 +89,7 @@ final class ItemEnumerator: NSObject, NSFileProviderEnumerator, @unchecked Senda
                 let next = SyncAnchor(seq: changes.anchor, serverID: self.serverID)
                 observer.finishEnumeratingChanges(upTo: NSFileProviderSyncAnchor(next.data), moreComing: changes.hasMore)
             } catch {
+                for id in pending { DownloadPolicy.markPending(id) }
                 observer.finishEnumeratingWithError(ProviderError.map(error))
             }
         }

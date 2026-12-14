@@ -127,4 +127,19 @@ struct AtticKitTests {
         #expect(entries.map(\.name) == ["old.pdf", "Taxes"])
         #expect(!entries.contains { $0.kind.isFile })
     }
+
+    @Test func downloadPolicyQueuesChangedItems() throws {
+        let defaults = try #require(UserDefaults(suiteName: "downloads-\(UUID())"))
+        let kept = UUID(), freed = UUID()
+        DownloadPolicy.set(.keep, for: kept, defaults: defaults)
+        DownloadPolicy.set(.onDemand, for: freed, defaults: defaults)
+        #expect(DownloadPolicy.choice(for: kept, defaults: defaults) == .keep)
+        #expect(DownloadPolicy.choice(for: freed, defaults: defaults) == .onDemand)
+        #expect(Set(DownloadPolicy.takePending(defaults: defaults)) == [kept, freed])
+        #expect(DownloadPolicy.takePending(defaults: defaults).isEmpty)
+
+        DownloadPolicy.set(nil, for: kept, defaults: defaults)
+        #expect(DownloadPolicy.choice(for: kept, defaults: defaults) == nil)
+        #expect(DownloadPolicy.takePending(defaults: defaults) == [kept])
+    }
 }

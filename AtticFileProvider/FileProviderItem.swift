@@ -55,10 +55,16 @@ final class FileProviderItem: NSObject, NSFileProviderItem, NSFileProviderItemDe
         )
     }
 
-    /// "Always keep downloaded" is set on the top folder and inherited by everything in it.
-    /// iOS always downloads on demand.
+    /// Keep Downloaded or Remove Download from Finder's menu, if chosen for this item.
+    /// Otherwise "Always keep downloaded" is set on the top folder and inherited by
+    /// everything in it. iOS always downloads on demand.
     var contentPolicy: NSFileProviderContentPolicy {
         #if os(macOS)
+            switch DownloadPolicy.choice(for: self.dto.id) {
+            case .keep: return .downloadEagerlyAndKeepDownloaded
+            case .onDemand: return .downloadLazily
+            case nil: break
+            }
             guard self.dto.parentID == nil || self.dto.id == self.identifiers.rootID else { return .inherited }
             return AppGroup.defaults.bool(forKey: "keepDownloaded") ? .downloadEagerlyAndKeepDownloaded : .downloadLazily
         #else
@@ -74,6 +80,11 @@ final class FileProviderItem: NSObject, NSFileProviderItem, NSFileProviderItemDe
             "canShare": self.dto.capabilities.canShare,
             "isFolder": self.dto.kind == .folder,
         ]
+        #if os(macOS)
+            // Keep Downloaded and Remove Download: the Files app has no download policy.
+            info["canKeepDownloaded"] = true
+            info["keepsDownloaded"] = DownloadPolicy.choice(for: self.dto.id) == .keep
+        #endif
         for action in FinderAction.allCases {
             info[action.userInfoKey] = action.isShown()
         }

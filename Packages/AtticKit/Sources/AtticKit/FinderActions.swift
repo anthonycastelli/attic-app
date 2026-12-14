@@ -9,6 +9,8 @@ public enum FinderAction: String, CaseIterable, Sendable, Identifiable {
     case viewOnAttic = "com.anthony.Attic.action.viewOnAttic"
     case fileInfo = "com.anthony.Attic.action.fileInfo"
     case versionHistory = "com.anthony.Attic.action.versionHistory"
+    case keepDownloaded = "com.anthony.Attic.action.keepDownloaded"
+    case removeDownload = "com.anthony.Attic.action.removeDownload"
 
     public var id: String { self.rawValue }
 
@@ -21,6 +23,8 @@ public enum FinderAction: String, CaseIterable, Sendable, Identifiable {
         case .viewOnAttic: "showViewOnAttic"
         case .fileInfo: "showFileInfo"
         case .versionHistory: "showVersionHistory"
+        case .keepDownloaded: "showKeepDownloaded"
+        case .removeDownload: "showRemoveDownload"
         }
     }
 
@@ -34,6 +38,8 @@ public enum FinderAction: String, CaseIterable, Sendable, Identifiable {
         case .viewOnAttic: String(localized: "View on Attic")
         case .fileInfo: String(localized: "File Info…")
         case .versionHistory: String(localized: "Version History…")
+        case .keepDownloaded: String(localized: "Keep Downloaded")
+        case .removeDownload: String(localized: "Remove Download")
         }
     }
 

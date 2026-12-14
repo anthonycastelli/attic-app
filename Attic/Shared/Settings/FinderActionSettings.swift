@@ -22,6 +22,16 @@ struct FinderActionSettings: View {
                 Text("Version History… is hidden. It stays in File Info and on the web.")
             }
         }
+        #if os(macOS)
+            Section {
+                self.row(.keepDownloaded)
+                self.row(.removeDownload)
+            } header: {
+                Text("Downloads")
+            } footer: {
+                Text("Remove Download frees the space a file takes on this Mac. It stays in Attic and downloads again when you open it.")
+            }
+        #endif
     }
 
     @ViewBuilder

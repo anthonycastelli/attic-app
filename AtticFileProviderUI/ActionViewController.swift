@@ -93,6 +93,24 @@ final class ActionViewController: FPUIActionExtensionViewController {
             self.show(FileInfoView(client: client, itemID: id) { [weak self] in self?.finish() })
         case .versionHistory:
             self.show(VersionHistoryView(client: client, itemID: id) { [weak self] in self?.finish() })
+        case .keepDownloaded, .removeDownload:
+            #if os(macOS)
+                let domainIdentifier = self.extensionContext.domainIdentifier ?? NSFileProviderDomainIdentifier(AppGroup.domainIdentifier)
+                guard let downloads = DownloadActions(identifiers: self.identifiers, domainIdentifier: domainIdentifier) else {
+                    self.cancel(CocoaError(.featureUnsupported))
+                    return
+                }
+                Task {
+                    do {
+                        if action == .keepDownloaded { try await downloads.keep(ids) } else { try await downloads.remove(ids) }
+                        self.finish()
+                    } catch {
+                        self.showError(error)
+                    }
+                }
+            #else
+                self.cancel(CocoaError(.featureUnsupported))
+            #endif
         }
     }
 

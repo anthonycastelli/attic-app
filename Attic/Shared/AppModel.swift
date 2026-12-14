@@ -124,6 +124,7 @@ final class AppModel {
 
     private func reset() async {
         await self.domains.removeAll()
+        DownloadPolicy.reset()
         self.client = nil
         self.account = nil
         self.phase = .signedOut

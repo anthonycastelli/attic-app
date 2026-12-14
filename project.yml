@@ -129,8 +129,8 @@ targets:
         # The extension's work happens off the main actor.
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
 
-  # The right-click actions: Copy Attic Link, Private Link, Share with, File Info and
-  # Version History. Settings › Finder hides any of them through the items' userInfo.
+  # The right-click actions: Copy Attic Link, Private Link, Share with, File Info,
+  # Version History, and on the Mac Keep Downloaded and Remove Download. Settings › Finder hides any of them through the items' userInfo.
   AtticFileProviderUI:
     type: app-extension
     supportedDestinations: [macOS, iOS]
@@ -179,6 +179,12 @@ targets:
             - NSExtensionFileProviderActionIdentifier: com.anthony.Attic.action.versionHistory
               NSExtensionFileProviderActionName: Version History…
               NSExtensionFileProviderActionActivationRule: "fileproviderItems.@count == 1 AND SUBQUERY ( fileproviderItems, $item, $item.userInfo.isFolder == NO AND $item.userInfo.showVersionHistory == YES ).@count == 1"
+            - NSExtensionFileProviderActionIdentifier: com.anthony.Attic.action.keepDownloaded
+              NSExtensionFileProviderActionName: Keep Downloaded
+              NSExtensionFileProviderActionActivationRule: "fileproviderItems.@count > 0 AND SUBQUERY ( fileproviderItems, $item, $item.userInfo.canKeepDownloaded == YES AND $item.userInfo.keepsDownloaded == NO AND $item.userInfo.showKeepDownloaded == YES ).@count == fileproviderItems.@count"
+            - NSExtensionFileProviderActionIdentifier: com.anthony.Attic.action.removeDownload
+              NSExtensionFileProviderActionName: Remove Download
+              NSExtensionFileProviderActionActivationRule: "fileproviderItems.@count > 0 AND SUBQUERY ( fileproviderItems, $item, $item.userInfo.canKeepDownloaded == YES AND $item.userInfo.showRemoveDownload == YES ).@count == fileproviderItems.@count"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.anthony.Attic.FileProviderUI

@@ -30,6 +30,10 @@ iPad it's a file browser with Files app support, sharing, activity and account t
 - Admins can set a person's password from the app.
 - Shows total storage with a colored meter for everyone.
 - Onboarding and What's New on iPhone, and the Liquid Glass app icon on Mac and iPhone.
+- On the Mac, Keep Downloaded and Remove Download in Finder's right-click menu. Keep
+  Downloaded saves a file or a whole folder on this Mac and keeps it up to date. Remove
+  Download frees the space but leaves the file in Attic, ready to download again when you
+  open it. Either can be hidden in Settings › Finder.
 
 ### Fixed
 

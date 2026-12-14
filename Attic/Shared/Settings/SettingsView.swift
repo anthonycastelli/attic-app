@@ -150,6 +150,8 @@ struct SyncSettings: View {
                 Text("Always keep downloaded").tag(true)
             }
             .onChange(of: self.keepDownloaded) {
+                // The top folder carries the setting: report it again so the system sees it.
+                if let root = self.model.account?.rootItemID { DownloadPolicy.markPending(root) }
                 Task { await self.model.domains.signalChanges() }
             }
         } footer: {
