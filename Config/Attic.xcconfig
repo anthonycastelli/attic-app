@@ -9,8 +9,8 @@ ATTIC_APP_GROUP = group.com.anthony.Attic
 // A group named with the team prefix needs no profile entry.
 ATTIC_APP_GROUP[sdk=macosx*] = $(TeamIdentifierPrefix)com.anthony.Attic
 
-MARKETING_VERSION = 0.1.0
-CURRENT_PROJECT_VERSION = 1
+MARKETING_VERSION = 0.2.1
+CURRENT_PROJECT_VERSION = 2
 
 MACOSX_DEPLOYMENT_TARGET = 26.0
 IPHONEOS_DEPLOYMENT_TARGET = 26.0

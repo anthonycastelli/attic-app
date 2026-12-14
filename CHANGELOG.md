@@ -9,11 +9,13 @@ Releasing renames Unreleased to the version and date and sets `MARKETING_VERSION
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-14
+
 ### Added
 
 - Spotlight finds everything in Attic, on the Mac and in the Files app, including files in
-  folders you never opened on that device. Needs an Attic server newer than 0.2.0, and a
-  big library takes a while to index the first time.
+  folders you never opened on that device. Needs Attic server 0.2.1 or later, and a big
+  library takes a while to index the first time.
 - **Manage Storage** in Account (iPhone) and Settings › Account (Mac) shows what takes up your
   space by kind of file, then duplicates, old videos and your largest files, to move to the
   trash.
@@ -98,5 +100,6 @@ iPad it's a file browser with Files app support, sharing, activity and account t
   Finder's preview. It used to fail with "Unable to Remove Download"; the file is now freed as
   soon as it's closed.
 
-[Unreleased]: https://github.com/anthonycastelli/attic-app/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/anthonycastelli/attic-app/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/anthonycastelli/attic-app/compare/v0.1.0...v0.2.1
 [0.1.0]: https://github.com/anthonycastelli/attic-app/releases/tag/v0.1.0
