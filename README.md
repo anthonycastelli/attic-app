@@ -86,8 +86,8 @@ release, ask Claude to release (the `release` skill), or by hand: rename Unrelea
 gh workflow run release.yml -R anthonycastelli/attic-app -f version=X.Y.Z
 ```
 
-Every push to `main` runs the same workflow, which tests AtticKit and builds for macOS and
-the iOS Simulator without signing. A release doesn't build again: it checks that its commit's
+Every push to `main` runs the same workflow, which runs AtticKit's unit tests. CI doesn't
+build the app; build it in Xcode. A release doesn't test again: it checks that its commit's
 push run passed, and only then does it tag the commit `vX.Y.Z` with the changelog's notes and publish a GitHub
 release. It needs one secret, because AtticAPI and HouseKit are private:
 

@@ -1,19 +1,19 @@
 ---
 name: release
-description: Release a new version of the Attic app for Mac and iOS. Brings CHANGELOG.md up to date, renames Unreleased to the new version, sets MARKETING_VERSION and bumps the build number, commits and pushes "Release X.Y.Z", starts the Build and Release workflow on GitHub, and follows it until the app builds and GitHub has made the annotated vX.Y.Z tag and release with the changelog's notes. Use when asked to release, ship, cut or tag a version of the app, make a new build or bump the version.
+description: Release a new version of the Attic app for Mac and iOS. Brings CHANGELOG.md up to date, renames Unreleased to the new version, sets MARKETING_VERSION and bumps the build number, commits and pushes "Release X.Y.Z", starts the Test and Release workflow on GitHub, and follows it until GitHub has made the annotated vX.Y.Z tag and release with the changelog's notes. Use when asked to release, ship, cut or tag a version of the app, make a new build or bump the version.
 ---
 
 # Release the Attic app
 
 GitHub tags the release, not you. Every push to `main` runs
-`.github/workflows/release.yml`, which tests AtticKit and builds the app for macOS and the
-iOS Simulator (unsigned). Releasing doesn't build again: the same workflow checks the
+`.github/workflows/release.yml`, which runs AtticKit's unit tests; CI doesn't build the
+app. Releasing doesn't test again: the same workflow checks the
 version, checks that the release commit's push run passed (waiting for it if it's still
 running), and only then creates the annotated `vX.Y.Z` tag (its message is the version's CHANGELOG.md section) and the GitHub
-release. Never push a `v` tag by hand: a failed build must leave no tag, so the same version
+release. Never push a `v` tag by hand: a failed run must leave no tag, so the same version
 can run again. The workflow doesn't sign or upload to App Store Connect; that stays separate.
 
-The build needs the `ATTIC_CI_TOKEN` secret (read access to attic-api and housekit). If
+The tests need the `ATTIC_CI_TOKEN` secret (read access to attic-api and housekit). If
 `gh secret list -R anthonycastelli/attic-app` doesn't show it, stop and tell the user how to
 add it (README › Releasing); don't create tokens yourself.
 
@@ -28,12 +28,12 @@ git describe --tags --abbrev=0 2>/dev/null || echo "no release yet"
 ```
 
 Be on `main`, level with `origin/main` (pull with `--rebase` if behind). Everything in this
-release must already be committed and pushed: the workflow builds what is on GitHub, with
+release must already be committed and pushed: the workflow tests what is on GitHub, with
 AtticAPI and HouseKit from their `main` branches. If the app relies on AtticAPI changes, make
 sure those are pushed too (and suggest releasing AtticAPI).
 
 Then make sure `origin/main`'s push run passed before writing a release on top of it. Every
-push to main runs the workflow (AtticKit's tests and both builds):
+push to main runs the workflow (AtticKit's unit tests):
 
 ```bash
 gh run list -R anthonycastelli/attic-app -w release.yml -e push -c "$(git rev-parse origin/main)" \
@@ -87,7 +87,7 @@ git commit -m "Release X.Y.Z"
 git push origin main
 ```
 
-## 6. Start the build
+## 6. Start the release
 
 ```bash
 gh workflow run release.yml -R anthonycastelli/attic-app -f version=X.Y.Z
@@ -115,8 +115,8 @@ gh release view vX.Y.Z -R anthonycastelli/attic-app --json url,name
 
 Report the release URL. If the run fails, nothing is tagged: read
 `gh run view <run-id> --log-failed`, explain it, fix it in a normal commit, push, and run the
-workflow again with the same version. A failure in "Get the shared API code" or package
-resolution usually means `ATTIC_CI_TOKEN` is missing or expired. After a fix, the rerun
+workflow again with the same version. A failure in "Check for ATTIC_CI_TOKEN", "Get the shared API code" or
+package resolution usually means `ATTIC_CI_TOKEN` is missing or expired. After a fix, the rerun
 releases the new commit once that commit's push run passes.
 
 Don't push a change to `.github/workflows/` while a release runs: GitHub won't let the

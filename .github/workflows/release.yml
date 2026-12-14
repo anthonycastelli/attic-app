@@ -1,13 +1,13 @@
-name: Build and Release the App
-run-name: ${{ inputs.version != '' && format('Release {0}', inputs.version) || github.event_name == 'push' && format('Build {0}', github.event.head_commit.message) || 'Build only' }}
+name: Test and Release the App
+run-name: ${{ inputs.version != '' && format('Release {0}', inputs.version) || github.event_name == 'push' && format('Test {0}', github.event.head_commit.message) || 'Test only' }}
 
-# Tests and builds run once per commit, on push: every push to main tests AtticKit and
-# builds the app for macOS and the iOS Simulator without signing. A release is run by hand
-# from the Actions tab (or `gh workflow run release.yml -f version=0.1.0`) and doesn't build
-# again: it checks the version, checks that the push run for the same commit passed (waiting
-# for it if it's still going), then tags the commit vX.Y.Z with that version's CHANGELOG.md
-# section and publishes a GitHub release with the same notes. Running it by hand with no
-# version just tests and builds. Nothing is signed or uploaded to App Store Connect.
+# Tests run once per commit, on push: every push to main runs AtticKit's unit tests. The app
+# itself isn't built in CI; build it in Xcode. A release is run by hand from the Actions tab
+# (or `gh workflow run release.yml -f version=0.1.0`) and doesn't test again: it checks the
+# version, checks that the push run for the same commit passed (waiting for it if it's still
+# going), then tags the commit vX.Y.Z with that version's CHANGELOG.md section and publishes
+# a GitHub release with the same notes. Running it by hand with no version just tests.
+# Nothing is signed or uploaded to App Store Connect.
 #
 # AtticAPI (a folder beside this repo) and HouseKit (a package) are private, and this
 # workflow's own token can't read other repos. ATTIC_CI_TOKEN, a fine-grained token with
@@ -18,17 +18,25 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to release, like 0.1.0. Must match MARKETING_VERSION. Leave empty to build only."
+        description: "Version to release, like 0.1.0. Must match MARKETING_VERSION. Leave empty to test only."
         required: false
         default: ""
 
 jobs:
-  build:
-    name: Test and build
+  test:
+    name: Unit tests
     # On push, and by hand with no version. A release relies on its commit's push run.
     if: github.event_name == 'push' || inputs.version == ''
     runs-on: macos-26
     steps:
+      - name: Check for ATTIC_CI_TOKEN
+        env:
+          TOKEN: ${{ secrets.ATTIC_CI_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::The ATTIC_CI_TOKEN secret is missing. Add a fine-grained token with read-only Contents access to attic-api and housekit under Settings › Secrets and variables › Actions."
+            exit 1
+          fi
       - name: Get the app code
         uses: actions/checkout@v5
         with:
@@ -46,28 +54,12 @@ jobs:
         run: |
           git config --global url."https://x-access-token:${TOKEN}@github.com/${{ github.repository_owner }}/housekit".insteadOf \
             "https://github.com/${{ github.repository_owner }}/housekit"
-      - name: Install XcodeGen
-        run: brew install xcodegen
-      - name: Generate the Xcode project
-        working-directory: Apple
-        run: xcodegen
       - name: Test AtticKit
         run: swift test --package-path Apple/Packages/AtticKit
-      # -scmProvider system: use git, and so the token above, to fetch packages.
-      - name: Build for macOS
-        working-directory: Apple
-        run: |
-          xcodebuild -project Attic.xcodeproj -scheme Attic -destination 'generic/platform=macOS' \
-            -scmProvider system CODE_SIGNING_ALLOWED=NO build
-      - name: Build for the iOS Simulator
-        working-directory: Apple
-        run: |
-          xcodebuild -project Attic.xcodeproj -scheme Attic -destination 'generic/platform=iOS Simulator' \
-            -scmProvider system CODE_SIGNING_ALLOWED=NO build
 
-  # A release doesn't rebuild: the push of this same commit already tested and built it.
+  # A release doesn't test again: the push of this same commit already did.
   verify:
-    name: Check the version and the commit's build
+    name: Check the version and the commit's tests
     if: github.event_name == 'workflow_dispatch' && inputs.version != ''
     runs-on: ubuntu-latest
     permissions:
