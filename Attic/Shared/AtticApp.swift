@@ -14,6 +14,8 @@ struct AtticApp: App {
         init() {
             // Background tasks must be registered before launch finishes.
             CameraUploads.registerBackgroundTask()
+            ActivityAlerts.registerBackgroundTask()
+            ActivityAlerts.shared.install()
         }
     #endif
 
@@ -54,7 +56,9 @@ struct AtticApp: App {
                     .onChange(of: self.scenePhase, initial: true) { _, phase in
                         switch phase {
                         case .active: CameraUploads.shared.backUp(client: self.model.client)
-                        case .background: CameraUploads.shared.scheduleBackground()
+                        case .background:
+                            CameraUploads.shared.scheduleBackground()
+                            ActivityAlerts.scheduleBackground()
                         default: break
                         }
                     }

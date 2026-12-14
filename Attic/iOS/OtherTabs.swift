@@ -308,6 +308,7 @@ struct AccountTab: View {
                         Text("Browse and save to Attic from any app, under Locations in Files.")
                     }
                     CameraUploadsSection()
+                    if account.supports(.notifications) { ActivityAlertsSection() }
                     LinkExpirySection()
                     if account.user.role.isAdmin {
                         Section {

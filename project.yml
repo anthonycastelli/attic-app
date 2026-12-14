@@ -59,9 +59,10 @@ targets:
         AtticAppGroup: $(ATTIC_APP_GROUP)
         NSCameraUsageDescription: Attic uses the camera to scan the sign-in code from your server.
         NSPhotoLibraryUsageDescription: Attic backs up your photos and videos to your own server when you turn on Camera Uploads.
-        # Camera Uploads carries on in background processing time (iOS only).
-        BGTaskSchedulerPermittedIdentifiers: [com.anthony.Attic.camera-uploads]
-        UIBackgroundModes: [processing]
+        # Camera Uploads carries on in background processing time, and Activity checks
+        # for news in background refresh time (iOS only).
+        BGTaskSchedulerPermittedIdentifiers: [com.anthony.Attic.camera-uploads, com.anthony.Attic.activity]
+        UIBackgroundModes: [processing, fetch]
         LSApplicationCategoryType: public.app-category.productivity
         # A menu bar app on the Mac: no Dock icon unless a window is open.
         LSUIElement: true

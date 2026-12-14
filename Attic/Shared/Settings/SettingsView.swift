@@ -64,6 +64,7 @@ struct GeneralSettings: View {
             } footer: {
                 Text("With the menu bar icon hidden, open Attic from Applications to see Settings.")
             }
+            ActivityAlertsSection()
         #endif
         Section {
             SettingsVersionFooter()

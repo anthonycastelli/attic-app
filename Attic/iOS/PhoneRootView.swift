@@ -66,6 +66,7 @@ struct PhoneTabsView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var tab = PhoneTab.files
     @State private var activity = ServerActivity()
+    @State private var alerts = ActivityAlerts.shared
 
     var body: some View {
         TabView(selection: self.$tab) {
@@ -82,6 +83,12 @@ struct PhoneTabsView: View {
         // that still has to be tapped.
         .tabViewSearchActivation(.searchTabSelection)
         .environment(self.activity)
+        // Opening an Activity notification lands on the Activity tab.
+        .onChange(of: self.alerts.wantsActivity, initial: true) { _, wants in
+            guard wants else { return }
+            self.tab = .activity
+            self.alerts.wantsActivity = false
+        }
         // Checks for news each time Attic comes to the front.
         .task(id: self.scenePhase) {
             guard self.scenePhase == .active, self.model.account?.supports(.notifications) == true else { return }

@@ -24,7 +24,9 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { AppWindows.updateActivationPolicy(closing: closing) }
         })
 
-        // Copy Attic Link in Finder says it's done with a notification. macOS asks only once.
+        // Copy Attic Link in Finder says it's done with a notification, and Activity posts
+        // what others did. macOS asks only once.
+        ActivityAlerts.shared.install()
         if AccountStore().load() != nil { MacNotifications.requestAuthorization() }
         // Remove Download on a file that was open (Finder's preview) finishes once it closes.
         QueuedEvictions.start()
@@ -76,8 +78,9 @@ enum AppWindows {
 }
 
 enum MacNotifications {
-    /// Asks to post notifications, such as Finder's "Link copied". Does nothing once answered.
+    /// Asks to post notifications, such as Finder's "Link copied" and Activity. Does nothing
+    /// once answered.
     static func requestAuthorization() {
-        Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) }
+        Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) }
     }
 }

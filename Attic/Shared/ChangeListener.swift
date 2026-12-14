@@ -8,17 +8,24 @@ final class ChangeListener: @unchecked Sendable {
     let domains: DomainManager
     /// Told about errors only signing in again fixes; the listener stops after one.
     let onNeedsSignIn: @MainActor @Sendable (AtticClientError) async -> Void
+    /// Told when something changed, after the File Provider was.
+    let onChanges: @MainActor @Sendable () -> Void
     private var task: Task<Void, Never>?
 
-    init(client: AtticClient, domains: DomainManager, onNeedsSignIn: @escaping @MainActor @Sendable (AtticClientError) async -> Void) {
+    init(
+        client: AtticClient, domains: DomainManager,
+        onChanges: @escaping @MainActor @Sendable () -> Void = {},
+        onNeedsSignIn: @escaping @MainActor @Sendable (AtticClientError) async -> Void,
+    ) {
         self.client = client
         self.domains = domains
+        self.onChanges = onChanges
         self.onNeedsSignIn = onNeedsSignIn
     }
 
     func start() {
         self.task?.cancel()
-        self.task = Task.detached(priority: .utility) { [client, domains, onNeedsSignIn] in
+        self.task = Task.detached(priority: .utility) { [client, domains, onChanges, onNeedsSignIn] in
             var anchor: Int64?
             var backoff: Duration = .seconds(2)
             while !Task.isCancelled {
@@ -27,6 +34,7 @@ final class ChangeListener: @unchecked Sendable {
                     let result = try await client.waitForChanges(since: anchor ?? 0)
                     if result.changed {
                         await domains.signalChanges()
+                        await onChanges()
                     }
                     anchor = result.anchor
                     backoff = .seconds(2)

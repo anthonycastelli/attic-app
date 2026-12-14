@@ -34,6 +34,11 @@ iPad it's a file browser with Files app support, sharing, activity and account t
 - Request Files… in a folder's ⋯ menu on iPhone makes a link anyone can use to send files
   into it, without seeing what's already there.
 - Shared shows how often a link was opened, when last, and how many downloads it has left.
+- Activity notifications: on the Mac they arrive as soon as someone adds files to a folder
+  you share, comments, mentions you or sends files to your request, while Attic is in the
+  menu bar. On iPhone, Attic checks when iOS gives it time in the background, so they can
+  arrive late, and the app icon shows how many are unread. Opening one goes to Activity
+  (the web page on the Mac). Turn them off in Account on iPhone or General on the Mac.
 
 - Sign In with a Passkey, through the server's page in a browser sheet, with no two-factor
   code. Account links to the web page that adds and removes passkeys. Needs a server with

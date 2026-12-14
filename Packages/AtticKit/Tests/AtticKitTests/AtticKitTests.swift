@@ -161,4 +161,22 @@ struct AtticKitTests {
         #expect(DownloadPolicy.isFileOpen(NSError(domain: NSCocoaErrorDomain, code: 1, userInfo: [NSUnderlyingErrorKey: busy])))
         #expect(!DownloadPolicy.isFileOpen(CocoaError(.fileNoSuchFile)))
     }
+
+    @Test func activityDigestAnnouncesOnlyWhatsNewOrGrew() {
+        func note(_ id: UUID, count: Int = 1, read: Bool = false) -> NotificationDTO {
+            NotificationDTO(id: id, kind: .added, text: "Riley added files", itemID: nil, itemName: nil,
+                            actorName: "Riley", count: count, createdAt: Date(), readAt: read ? Date() : nil)
+        }
+        let (a, b, c) = (UUID(), UUID(), UUID())
+        // The first look only remembers.
+        let first = ActivityDigest(NotificationsPage(notifications: [note(a), note(b, read: true)], unreadCount: 1), stored: nil)
+        #expect(first.fresh.isEmpty)
+        #expect(first.seen == [a.uuidString: 1])
+        #expect(first.read == [b.uuidString])
+        // A new one, and a burst that grew, are fresh; one already seen isn't.
+        let page = NotificationsPage(notifications: [note(c), note(a, count: 3), note(b, read: true)], unreadCount: 2)
+        let next = ActivityDigest(page, stored: first.seen)
+        #expect(next.fresh.map(\.id) == [c, a])
+        #expect(ActivityDigest(page, stored: next.seen).fresh.isEmpty)
+    }
 }

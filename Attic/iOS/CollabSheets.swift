@@ -193,11 +193,14 @@ final class ServerActivity {
         guard let client, let page = try? await client.notifications() else { return }
         self.notifications = page.notifications
         self.unreadCount = page.unreadCount
+        // Seen here: the background check won't announce these again.
+        await ActivityAlerts.shared.record(page, post: false)
     }
 
     func markAllRead(_ client: AtticClient?) async {
         guard self.unreadCount > 0, let client, let page = try? await client.markNotificationsRead() else { return }
         self.unreadCount = page.unreadCount
+        await ActivityAlerts.shared.clearDelivered()
     }
 
     static func symbol(_ kind: NotificationDTO.Kind) -> String {

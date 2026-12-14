@@ -65,11 +65,20 @@ final class AppModel {
                 self.differentServerHost = await connection.differentServerHost
             }
         }
-        let listener = ChangeListener(client: client, domains: self.domains) { [weak self] error in
+        let listener = ChangeListener(client: client, domains: self.domains, onChanges: {
+            #if os(macOS)
+                // Files added to a shared folder are news: check Activity now, not in a minute.
+                ActivityAlerts.shared.checkSoon(client)
+            #endif
+        }, onNeedsSignIn: { [weak self] error in
             await self?.handle(error)
-        }
+        })
         listener.start()
         self.listener = listener
+        #if os(macOS)
+            // The Mac runs in the menu bar all day, so it posts Activity as it happens.
+            ActivityAlerts.shared.start(client)
+        #endif
         Task {
             do {
                 _ = try await client.serverInfo()
@@ -118,12 +127,14 @@ final class AppModel {
     private func stopListening() {
         self.listener?.stop()
         self.listener = nil
+        ActivityAlerts.shared.stop()
         self.routeTask?.cancel()
         self.routeTask = nil
     }
 
     private func reset() async {
         await self.domains.removeAll()
+        await ActivityAlerts.shared.reset()
         DownloadPolicy.reset()
         self.client = nil
         self.account = nil

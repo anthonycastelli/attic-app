@@ -28,7 +28,7 @@ struct PhoneSetupView: View {
                         Label {
                             VStack(alignment: .leading) {
                                 Text("Notifications")
-                                Text("Shared folders and storage warnings").font(.caption).foregroundStyle(.secondary)
+                                Text("Shared folders, comments and mentions").font(.caption).foregroundStyle(.secondary)
                             }
                         } icon: { Image(systemName: "bell") }
                     }
@@ -103,6 +103,7 @@ struct PhoneSetupView: View {
         if self.showInFiles, self.network.state == .unknown {
             LocalNetworkAccess.triggerAlert()
         }
+        UserDefaults.standard.set(self.notifications, forKey: ActivityAlerts.enabledKey)
         if self.notifications {
             _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])
         }

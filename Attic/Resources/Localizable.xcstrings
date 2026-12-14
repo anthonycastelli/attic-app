@@ -38,6 +38,16 @@
     "%@ · not encrypted" : {},
     "%@'s password is set. Let them know the new one." : {},
     "%lld items put back" : {},
+    "%lld new in Activity, from %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld new in Activity, from %2$@."
+          }
+        }
+      }
+    },
     "%lld of %lld downloads" : {
       "localizations" : {
         "en" : {
@@ -59,6 +69,7 @@
     "Access" : {},
     "Account" : {},
     "Activity" : {},
+    "Activity Notifications" : {},
     "Add" : {},
     "Add Attic to Finder" : {},
     "Add a comment" : {},
@@ -268,6 +279,7 @@
     "Nothing deleted from this folder is still in the trash." : {},
     "Nothing in this folder changed since then." : {},
     "Notifications" : {},
+    "Notifications are off for Attic in Settings." : {},
     "Now" : {},
     "Now using" : {},
     "OK" : {},
@@ -348,7 +360,7 @@
     "Share with family" : {},
     "Shared" : {},
     "Shared Folders" : {},
-    "Shared folders and storage warnings" : {},
+    "Shared folders, comments and mentions" : {},
     "Shared links and the web pages now show photos, video, music, PDFs, text and Markdown right in the browser, with Picture in Picture for video." : {},
     "Share…" : {},
     "Shorter Links" : {},
@@ -403,6 +415,7 @@
     "Try Again" : {},
     "Turn Off" : {},
     "Turn Off Link" : {},
+    "Turn On in Settings" : {},
     "Turned Off" : {},
     "Two-factor code" : {},
     "Two-factor code:" : {},
@@ -439,6 +452,8 @@
     "Waiting for your answer…" : {},
     "Welcome to Attic" : {},
     "What's New in Attic" : {},
+    "When someone adds files to a folder you share, comments on your files, mentions you, or sends files to your request." : {},
+    "When someone adds files to a folder you share, comments, mentions you, or sends files to your request. iOS decides when Attic can check, so they can arrive late. Open Attic to see the latest." : {},
     "Whether files take space on this device, and pausing sync." : {},
     "While paused, files you've downloaded stay readable and changes wait until you resume." : {},
     "Who you're signed in as, your storage, and the devices signed in to your account." : {},
