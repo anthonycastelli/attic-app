@@ -142,7 +142,11 @@ struct AccountSettings: View {
             .confirmationDialog("Sign out of Attic on this device?", isPresented: self.$confirmingSignOut) {
                 Button("Sign Out", role: .destructive) { Task { await self.model.signOut() } }
             } message: {
-                Text("Files you haven't uploaded yet stay in Finder until you sign in again.")
+                #if os(macOS)
+                    Text("Your files stay on your server. Any that hadn't uploaded yet are kept in a folder on this Mac, which Finder opens.")
+                #else
+                    Text("Your files stay on your server.")
+                #endif
             }
         }
     }

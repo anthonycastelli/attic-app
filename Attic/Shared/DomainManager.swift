@@ -28,7 +28,15 @@ final class DomainManager: Sendable {
         try await NSFileProviderManager.add(self.domain)
     }
 
+    /// Takes Attic out of Finder or Files. On the Mac, files that hadn't uploaded yet are
+    /// kept in a folder of their own, which Finder then shows, instead of being deleted.
     func removeAll() async {
+        #if os(macOS)
+            for domain in (try? await NSFileProviderManager.domains()) ?? [] {
+                guard let kept = try? await NSFileProviderManager.remove(domain, mode: .preserveDirtyUserData) else { continue }
+                NSWorkspace.shared.activateFileViewerSelecting([kept])
+            }
+        #endif
         try? await NSFileProviderManager.removeAllDomains()
     }
 

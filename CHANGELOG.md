@@ -9,8 +9,14 @@ Releasing renames Unreleased to the version and date and sets `MARKETING_VERSION
 
 ## [Unreleased]
 
+### Added
+
+- **Sign Out…** in the Mac menu bar's More menu, next to Settings and Quit.
+
 ### Fixed
 
+- Signing out on the Mac keeps files that hadn't uploaded yet in a folder Finder opens,
+  instead of deleting them with the rest of Attic's folder.
 - The Mac app can be exported with Developer ID and notarized: it signs in with Apple in the
   browser sheet, like Google, since Developer ID apps can't use the system's Sign in with
   Apple. Connecting Apple to your account on a Mac happens on Account on the web. Needs Sign

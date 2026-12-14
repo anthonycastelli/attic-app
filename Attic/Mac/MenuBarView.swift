@@ -153,13 +153,14 @@ struct MenuBarView: View {
                     }
                 }
                 .keyboardShortcut(",")
+                Button("Sign Out…") { self.confirmSignOut() }
                 Divider()
                 Button("Quit Attic") { NSApp.terminate(nil) }
                     .keyboardShortcut("q")
             } label: {
                 Label("More", systemImage: "ellipsis.circle")
             }
-            .help("Settings and Quit")
+            .help("Settings, Sign Out and Quit")
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
@@ -171,6 +172,20 @@ struct MenuBarView: View {
 
     private func openFolder() {
         Task { await self.model.domains.openRootFolder() }
+    }
+
+    /// An alert rather than a confirmation dialog: the menu bar window closes as soon as
+    /// another window takes focus, and a dialog would close with it.
+    private func confirmSignOut() {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Sign out of Attic on this Mac?")
+        alert.informativeText = String(localized: "Attic leaves Finder. Your files stay on your server. Any that hadn't uploaded yet are kept in a folder on this Mac, which Finder opens.")
+        alert.addButton(withTitle: String(localized: "Sign Out"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.buttons.first?.hasDestructiveAction = true
+        NSApp.activate()
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        Task { await self.model.signOut() }
     }
 }
 
