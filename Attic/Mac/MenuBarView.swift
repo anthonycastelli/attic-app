@@ -48,8 +48,7 @@ struct MenuBarView: View {
                         Text(reason).font(.callout).foregroundStyle(.secondary)
                     }
                     Button(self.model.signedOutReason == nil ? "Set Up Attic…" : "Sign In…") {
-                        NSApp.activate()
-                        self.openWindow(id: WindowID.welcome)
+                        self.showWelcome()
                     }
                     Divider()
                     Button("Quit Attic") { NSApp.terminate(nil) }
@@ -64,6 +63,12 @@ struct MenuBarView: View {
             await self.model.refreshAccount()
         }
         .onDisappear { self.model.sync.stopUpdating() }
+    }
+
+    private func showWelcome() {
+        AppWindows.present({ $0.identifier?.rawValue.hasPrefix(WindowID.welcome) == true }) {
+            self.openWindow(id: WindowID.welcome)
+        }
     }
 
     private func header(_ account: ServerAccount) -> some View {
@@ -85,8 +90,7 @@ struct MenuBarView: View {
                 Button("Sign In Again…") {
                     Task {
                         await self.model.signInAgain()
-                        NSApp.activate()
-                        self.openWindow(id: WindowID.welcome)
+                        self.showWelcome()
                     }
                 }
             }
@@ -144,8 +148,9 @@ struct MenuBarView: View {
             Spacer()
             Menu {
                 Button("Settings…") {
-                    NSApp.activate()
-                    self.openSettings()
+                    AppWindows.present({ $0.identifier?.rawValue == AppWindows.settingsIdentifier }) {
+                        self.openSettings()
+                    }
                 }
                 .keyboardShortcut(",")
                 Divider()

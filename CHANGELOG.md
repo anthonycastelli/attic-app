@@ -31,4 +31,9 @@ iPad it's a file browser with Files app support, sharing, activity and account t
 - Shows total storage with a colored meter for everyone.
 - Onboarding and What's New on iPhone, and the Liquid Glass app icon on Mac and iPhone.
 
+### Fixed
+
+- On the Mac, Settings and the Welcome window open in front and ready to use, instead of
+  behind other apps and greyed out. Attic shows in the Dock while one of them is open.
+
 [Unreleased]: https://github.com/anthonycastelli/attic-app/commits/main
