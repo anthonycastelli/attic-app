@@ -160,6 +160,8 @@ targets:
         NSExtension:
           NSExtensionPointIdentifier: com.apple.fileprovider-actionsui
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ActionViewController
+          # Finder looks each ActionName up as a key in this extension's Localizable.strings,
+          # so every name needs an entry in AtticFileProviderUI/Localizable.xcstrings.
           NSExtensionFileProviderActions:
             - NSExtensionFileProviderActionIdentifier: com.anthony.Attic.action.copyLink
               NSExtensionFileProviderActionName: Copy Attic Link
