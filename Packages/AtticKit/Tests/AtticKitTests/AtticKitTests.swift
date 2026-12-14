@@ -142,4 +142,23 @@ struct AtticKitTests {
         #expect(DownloadPolicy.choice(for: kept, defaults: defaults) == nil)
         #expect(DownloadPolicy.takePending(defaults: defaults) == [kept])
     }
+
+    @Test func openFilesWaitToBeFreed() throws {
+        let defaults = try #require(UserDefaults(suiteName: "evictions-\(UUID())"))
+        let open = UUID(), keptAgain = UUID()
+        DownloadPolicy.queueEviction(open, defaults: defaults)
+        DownloadPolicy.queueEviction(keptAgain, defaults: defaults)
+        #expect(Set(DownloadPolicy.queuedEvictions(defaults: defaults)) == [open, keptAgain])
+
+        // Keep Downloaded again cancels the wait.
+        DownloadPolicy.set(.keep, for: keptAgain, defaults: defaults)
+        #expect(DownloadPolicy.queuedEvictions(defaults: defaults) == [open])
+        DownloadPolicy.finishEviction(open, defaults: defaults)
+        #expect(DownloadPolicy.queuedEvictions(defaults: defaults).isEmpty)
+
+        let busy = NSError(domain: NSPOSIXErrorDomain, code: Int(EBUSY))
+        #expect(DownloadPolicy.isFileOpen(busy))
+        #expect(DownloadPolicy.isFileOpen(NSError(domain: NSCocoaErrorDomain, code: 1, userInfo: [NSUnderlyingErrorKey: busy])))
+        #expect(!DownloadPolicy.isFileOpen(CocoaError(.fileNoSuchFile)))
+    }
 }

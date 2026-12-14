@@ -40,7 +40,9 @@ import Foundation
         }
 
         /// The system only frees an item once it has seen the new policy, which takes a
-        /// moment, so a refusal is tried again for a few seconds.
+        /// moment, so a refusal is tried again for a few seconds. A file an app has open
+        /// (Finder's preview of a selected video) can't be freed until it's closed: it's left
+        /// to the Mac app, which frees it then.
         private func evict(_ id: UUID) async throws {
             let identifier = self.identifiers.identifier(for: id)
             var attempt = 0
@@ -49,17 +51,26 @@ import Foundation
                 do {
                     try await self.manager.evictItem(identifier: identifier)
                     return
-                } catch let error as NSFileProviderError
-                    where [.nonEvictable, .nonEvictableChildren].contains(error.code) && attempt < 12
-                {
+                } catch where Self.isStillKept(error) && attempt < 12 {
                     if attempt == 4, DownloadPolicy.choice(for: id) == nil {
                         // Still kept: a folder above it is set to Keep Downloaded.
                         DownloadPolicy.set(.onDemand, for: id)
                         try? await self.manager.signalEnumerator(for: .workingSet)
                     }
                     try await Task.sleep(for: .milliseconds(500))
+                } catch where DownloadPolicy.isFileOpen(error) {
+                    guard attempt < 4 else {
+                        DownloadPolicy.queueEviction(id)
+                        return
+                    }
+                    try await Task.sleep(for: .milliseconds(500))
                 }
             }
+        }
+
+        private static func isStillKept(_ error: any Error) -> Bool {
+            guard let error = error as? NSFileProviderError else { return false }
+            return [.nonEvictable, .nonEvictableChildren].contains(error.code)
         }
     }
 #endif

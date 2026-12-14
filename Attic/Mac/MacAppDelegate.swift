@@ -26,6 +26,8 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
 
         // Copy Attic Link in Finder says it's done with a notification. macOS asks only once.
         if AccountStore().load() != nil { MacNotifications.requestAuthorization() }
+        // Remove Download on a file that was open (Finder's preview) finishes once it closes.
+        QueuedEvictions.start()
 
         #if DEBUG
             if let folder = SnapshotMode.folder {

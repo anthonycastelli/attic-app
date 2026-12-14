@@ -16,6 +16,7 @@ public enum DownloadPolicy {
 
     static let key = "downloadPolicies"
     static let pendingKey = "downloadPoliciesPending"
+    static let evictionsKey = "downloadEvictionsPending"
 
     public static func choice(for id: UUID, defaults: UserDefaults = AppGroup.defaults) -> Choice? {
         (defaults.dictionary(forKey: self.key)?[id.uuidString] as? String).flatMap(Choice.init(rawValue:))
@@ -27,6 +28,7 @@ public enum DownloadPolicy {
         choices[id.uuidString] = choice?.rawValue
         defaults.set(choices, forKey: self.key)
         self.markPending(id, defaults: defaults)
+        if choice == .keep { self.finishEviction(id, defaults: defaults) }
     }
 
     /// Queues an item to be reported to the system again, as when a setting it inherits changed.
@@ -43,9 +45,40 @@ public enum DownloadPolicy {
         return pending.compactMap(UUID.init(uuidString:))
     }
 
+    // MARK: Evictions waiting for a file to close
+
+    /// Remove Download on a file an app has open (Finder's preview of a video holds it while
+    /// it's selected): the Mac app frees it once it's closed.
+    public static func queueEviction(_ id: UUID, defaults: UserDefaults = AppGroup.defaults) {
+        var queued = Set(defaults.stringArray(forKey: self.evictionsKey) ?? [])
+        queued.insert(id.uuidString)
+        defaults.set(Array(queued), forKey: self.evictionsKey)
+    }
+
+    public static func queuedEvictions(defaults: UserDefaults = AppGroup.defaults) -> [UUID] {
+        (defaults.stringArray(forKey: self.evictionsKey) ?? []).compactMap(UUID.init(uuidString:))
+    }
+
+    /// Takes an item off the eviction queue: it was freed, or it's kept again.
+    public static func finishEviction(_ id: UUID, defaults: UserDefaults = AppGroup.defaults) {
+        let queued = (defaults.stringArray(forKey: self.evictionsKey) ?? []).filter { $0 != id.uuidString }
+        defaults.set(queued, forKey: self.evictionsKey)
+    }
+
+    /// EBUSY, alone or under the File Provider's own error: an app has the file open.
+    public static func isFileOpen(_ error: any Error) -> Bool {
+        var next: NSError? = error as NSError
+        while let error = next {
+            if error.domain == NSPOSIXErrorDomain, error.code == Int(EBUSY) { return true }
+            next = error.userInfo[NSUnderlyingErrorKey] as? NSError
+        }
+        return false
+    }
+
     /// Forgets every choice, as when signing out.
     public static func reset(defaults: UserDefaults = AppGroup.defaults) {
         defaults.removeObject(forKey: self.key)
         defaults.removeObject(forKey: self.pendingKey)
+        defaults.removeObject(forKey: self.evictionsKey)
     }
 }

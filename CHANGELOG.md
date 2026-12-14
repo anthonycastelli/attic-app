@@ -49,5 +49,8 @@ iPad it's a file browser with Files app support, sharing, activity and account t
 - Changes made on another device show up promptly again. Waiting for them timed out every
   30 seconds on a quiet server, and a change made right then could be missed.
 - On iPhone and iPad, upload progress shows its percentage the way your language writes it.
+- On the Mac, Remove Download works on a file that's open, such as a video playing in
+  Finder's preview. It used to fail with "Unable to Remove Download"; the file is now freed as
+  soon as it's closed.
 
 [Unreleased]: https://github.com/anthonycastelli/attic-app/commits/main
