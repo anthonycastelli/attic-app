@@ -20,6 +20,35 @@ takes about 15 minutes. Then come back here for the app, or see [Apps](https://g
   <img src="docs/screenshots/iphone-shared.png" alt="Shared folders and links on iPhone" width="24%">
 </p>
 
+## Features
+
+**On the Mac**
+- **Finder.** Attic shows up under Locations. Files download when you open them, and Keep
+  Downloaded in the right-click menu keeps any file or folder offline.
+- **Right-click actions** for Copy Attic Link, Copy Private Link, Share With, View on Attic,
+  File Info and Version History. Choose which ones show in Settings › Finder.
+- **A menu bar window** with your storage, sync status and recent activity.
+- **Notifications** as soon as someone adds files to a folder you share.
+
+**On iPhone and iPad**
+- **Four tabs** for Files, Shared, Activity and Account, and Attic in the Files app.
+- **Camera Uploads** backs up your photos and videos to Attic.
+- **Request Files, comments and stars** from any file or folder's menu.
+- **Deleted Items** on every folder, to restore what was deleted from it.
+
+**On both**
+- **Finds your server** on the network over Bonjour, signs in with a password, an invite,
+  a passkey, or Apple or Google, and switches between home and public addresses as you
+  move.
+- **Search** that shows the passage that matched when a file is found by the words inside.
+- **Spotlight** finds everything in Attic, even in folders never opened on this device.
+- **Shortcuts and Siri:** Upload to Attic and Get Attic Link.
+- **Widgets** for the Home Screen, Lock Screen and Mac desktop: storage left and recent files.
+- **Sharing.** Share folders with people, and make public or private links with a
+  password, expiry date and download limit.
+- **Manage Storage** shows what takes up your space, with duplicates and your largest files.
+- **Resumable uploads** in chunks, with transfers shown as they go.
+
 ## Repositories
 
 This repo expects the shared API models checked out beside it:
