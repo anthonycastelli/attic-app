@@ -26,7 +26,8 @@ iPad it's a file browser with Files app support, sharing, activity and account t
 - Uploads in resumable chunks, keeps files downloaded when asked, and shows transfers,
   recent activity and a pause switch in the menu bar.
 - Shares folders with people and makes public or private links from Finder and iPhone,
-  with a setting for how long public links last.
+  with a setting for how long public links last. Links can be set to never expire when the
+  server allows it, and choices past the server's limit can't be picked.
 - Admins can set a person's password from the app.
 - Shows total storage with a colored meter for everyone.
 - Onboarding and What's New on iPhone, and the Liquid Glass app icon on Mac and iPhone.

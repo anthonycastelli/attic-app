@@ -12,6 +12,8 @@ struct ShareLinkSheet: View {
     @State private var days = 30
     /// The person's own choice from Settings: the plain link uses it, so it's the picker's start.
     @State private var preferredDays: Int?
+    /// The admin's longest allowed, so choices past it can't be picked; `nil` until loaded.
+    @State private var preferences: LinkPreferencesDTO?
     @State private var usePassword = false
     @State private var password = PrivateLinkPassword.suggest()
     @State private var allowDownload = true
@@ -48,12 +50,11 @@ struct ShareLinkSheet: View {
                 }
                 Section("Link options") {
                     Picker("Expires", selection: self.$days) {
-                        Text("Tomorrow").tag(1)
-                        Text("In 7 days").tag(7)
-                        Text("In 30 days").tag(30)
-                        Text("In 60 days").tag(60)
-                        Text("In 90 days").tag(90)
-                        Text("Never").tag(0)
+                        ForEach([1, 7, 30, 60, 90, 0], id: \.self) { days in
+                            Text(Self.expiryLabel(days))
+                                .tag(days)
+                                .selectionDisabled(!(self.preferences?.allows(days) ?? true))
+                        }
                     }
                     Toggle("Password", isOn: self.$usePassword)
                     if self.usePassword {
@@ -166,14 +167,23 @@ struct ShareLinkSheet: View {
         }
     }
 
+    static func expiryLabel(_ days: Int) -> String {
+        switch days {
+        case 0: String(localized: "Never")
+        case 1: String(localized: "Tomorrow")
+        default: String(localized: "In \(days) days")
+        }
+    }
+
     static func initials(_ name: String) -> String {
         name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased()
     }
 
     private func loadSharing() async {
-        if self.preferredDays == nil, let days = try? await self.model.client?.linkPreferences().publicLinkExpiryDays {
-            self.preferredDays = days
-            if self.link == nil { self.days = days }
+        if self.preferredDays == nil, let preferences = try? await self.model.client?.linkPreferences() {
+            self.preferences = preferences
+            self.preferredDays = preferences.publicLinkExpiryDays
+            if self.link == nil { self.days = preferences.publicLinkExpiryDays }
         }
         self.sharing = try? await self.model.client?.sharing(of: self.item.id)
         if self.item.kind == .folder, self.people == nil {

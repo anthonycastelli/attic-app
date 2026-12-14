@@ -37,6 +37,8 @@ struct PrivateLinkView: View {
     let onDone: () -> Void
 
     @State private var item: ItemDTO?
+    /// The admin's longest allowed, so choices past it can't be picked; `nil` until loaded.
+    @State private var preferences: LinkPreferencesDTO?
     @State private var password = PrivateLinkView.suggestedPassword()
     @State private var days = 7
     @State private var allowDownload = true
@@ -63,10 +65,11 @@ struct PrivateLinkView: View {
                     Button("New") { self.password = Self.suggestedPassword() }
                 }
                 Picker("Expires", selection: self.$days) {
-                    Text("Tomorrow").tag(1)
-                    Text("In 7 days").tag(7)
-                    Text("In 30 days").tag(30)
-                    Text("In 90 days").tag(90)
+                    ForEach([1, 7, 30, 60, 90, 0], id: \.self) { days in
+                        Text(Self.expiryLabel(days))
+                            .tag(days)
+                            .selectionDisabled(!(self.preferences?.allows(days) ?? true))
+                    }
                 }
                 Toggle("Allow downloads", isOn: self.$allowDownload)
                 Toggle("Only people signed in to Attic", isOn: self.$requireSignIn)
@@ -89,7 +92,18 @@ struct PrivateLinkView: View {
                     .disabled(self.password.count < 6 || self.isWorking)
             }
         }
-        .task { self.item = try? await self.client.item(self.itemID) }
+        .task {
+            self.item = try? await self.client.item(self.itemID)
+            self.preferences = try? await self.client.linkPreferences()
+        }
+    }
+
+    static func expiryLabel(_ days: Int) -> String {
+        switch days {
+        case 0: String(localized: "Never")
+        case 1: String(localized: "Tomorrow")
+        default: String(localized: "In \(days) days")
+        }
     }
 
     private func create() {
