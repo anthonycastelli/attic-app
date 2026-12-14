@@ -9,6 +9,13 @@ Releasing renames Unreleased to the version and date and sets `MARKETING_VERSION
 
 ## [Unreleased]
 
+### Fixed
+
+- The Mac app can be exported with Developer ID and notarized: it signs in with Apple in the
+  browser sheet, like Google, since Developer ID apps can't use the system's Sign in with
+  Apple. Connecting Apple to your account on a Mac happens on Account on the web. Needs Sign
+  in with Apple for the web set up on the server.
+
 ## [0.2.1] - 2026-12-14
 
 ### Added

@@ -30,10 +30,19 @@ struct SignInMethodsSection: View {
                 }
             }
             if self.canConnect(.apple) {
-                AppleSignInButton(label: .continue, onRequest: { self.appleNonce = ProviderSignIn.prepare($0) }) { result in
-                    Task { await self.linkApple(result) }
-                }
-                .frame(maxWidth: Self.buttonWidth)
+                #if os(macOS)
+                    // Developer ID apps can't have Sign in with Apple; the web page can.
+                    if let account = self.accountPage {
+                        LabeledContent("Apple") {
+                            Link("Connect on the Web", destination: account)
+                        }
+                    }
+                #else
+                    AppleSignInButton(label: .continue, onRequest: { self.appleNonce = ProviderSignIn.prepare($0) }) { result in
+                        Task { await self.linkApple(result) }
+                    }
+                    .frame(maxWidth: Self.buttonWidth)
+                #endif
             }
             if self.canConnect(.google) {
                 GoogleSignInButton(title: "Connect Google") { Task { await self.linkGoogle() } }
@@ -75,8 +84,13 @@ struct SignInMethodsSection: View {
 
     /// Passkeys are added in a browser, on Account at the public address the apps sign in at.
     private var passkeysPage: URL? {
-        guard self.info?.passkeys == true, let remote = self.info?.remoteURL else { return nil }
-        return remote.appending(path: "account")
+        guard self.info?.passkeys == true else { return nil }
+        return self.accountPage
+    }
+
+    /// Account on the web, at the public address the apps sign in at.
+    private var accountPage: URL? {
+        self.info?.remoteURL?.appending(path: "account")
     }
 
     private func canConnect(_ provider: SignInProvider) -> Bool {

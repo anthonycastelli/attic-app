@@ -118,6 +118,29 @@ struct AppleSignInButton: View {
     }
 }
 
+/// "Sign in with Apple" for the browser sheet on the Mac, where the system's button can't
+/// run: Developer ID apps can't have the Sign in with Apple entitlement. Drawn like Apple's
+/// own black or white button.
+struct AppleBrowserSignInButton: View {
+    var title: LocalizedStringKey = "Sign in with Apple"
+    var height: CGFloat = 36
+    var action: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let dark = self.colorScheme == .dark
+        Button(action: self.action) {
+            Label(self.title, systemImage: "apple.logo")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(dark ? .black : .white)
+                .frame(maxWidth: .infinity, minHeight: self.height)
+                .background(dark ? .white : .black, in: RoundedRectangle(cornerRadius: 6))
+                .contentShape(RoundedRectangle(cornerRadius: 6))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 /// "Sign in with Google", drawn the way Google asks: the multicolour G on white.
 struct GoogleSignInButton: View {
     var title: LocalizedStringKey = "Sign in with Google"
@@ -164,6 +187,7 @@ struct PasskeySignInButton: View {
     #Preview {
         VStack(spacing: 12) {
             AppleSignInButton(onRequest: { _ in }, onCompletion: { _ in })
+            AppleBrowserSignInButton(action: {})
             GoogleSignInButton(action: {})
             PasskeySignInButton(action: {})
         }

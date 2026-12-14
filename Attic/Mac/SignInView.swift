@@ -62,8 +62,8 @@ struct SignInView: View {
                         }
                     }
                     if self.signIn.offersApple {
-                        AppleSignInButton(onRequest: self.signIn.prepareApple) { result in
-                            Task { await self.finish(self.signIn.completeApple(result)) }
+                        AppleBrowserSignInButton {
+                            Task { await self.finish(self.signIn.signInInBrowser(.apple, using: self.webAuthenticationSession)) }
                         }
                     }
                     if self.signIn.offersGoogle {

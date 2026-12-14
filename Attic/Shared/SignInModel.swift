@@ -25,19 +25,27 @@ final class SignInModel {
 
     enum PendingProvider {
         case apple(identityToken: String, nonce: String)
-        case google(code: String, verifier: String)
+        /// A code from Google, or from Apple in the browser sheet on the Mac.
+        case browser(SignInProvider, code: String, verifier: String)
 
         var name: String {
             switch self {
-            case .apple: "Apple"
-            case .google: "Google"
+            case .apple, .browser(.apple, _, _): "Apple"
+            case .browser(.google, _, _): "Google"
             }
         }
     }
 
-    /// Sign in with Apple, unless the owner turned it off (or the server predates it).
+    /// Sign in with Apple, unless the owner turned it off (or the server predates it). The
+    /// Mac app is signed with Developer ID, which can't carry Sign in with Apple, so on a Mac
+    /// it runs on the server's page in the browser sheet and needs a public address.
     var offersApple: Bool {
-        self.inviteCode == nil && self.probe?.info.signInProviders?.contains(.apple) == true
+        guard self.inviteCode == nil, let probe, probe.info.signInProviders?.contains(.apple) == true else { return false }
+        #if os(macOS)
+            return ProviderSignIn.browserBase(for: probe) != nil
+        #else
+            return true
+        #endif
     }
 
     /// Google needs a public address the browser sheet can open.
@@ -164,16 +172,22 @@ final class SignInModel {
         }
     }
 
-    // MARK: Google
+    // MARK: Browser sheet
 
     func signInWithGoogle(using session: WebAuthenticationSession) async -> AtticClient? {
+        await self.signInInBrowser(.google, using: session)
+    }
+
+    /// Google everywhere, and Apple on the Mac: the server's page in the browser sheet hands
+    /// back a code to trade for an account.
+    func signInInBrowser(_ provider: SignInProvider, using session: WebAuthenticationSession) async -> AtticClient? {
         guard let probe, let base = ProviderSignIn.browserBase(for: probe) else { return nil }
         let verifier = ProviderSignIn.randomToken() + ProviderSignIn.randomToken()
-        let url = BrowserSignIn.startURL(base: base, provider: .google, codeChallenge: ProviderSignIn.codeChallenge(for: verifier))
+        let url = BrowserSignIn.startURL(base: base, provider: provider, codeChallenge: ProviderSignIn.codeChallenge(for: verifier))
         do {
             switch try await ProviderSignIn.openBrowser(url, using: session) {
             case let .code(code):
-                return await self.finishProvider(.google(code: code, verifier: verifier), probe: probe)
+                return await self.finishProvider(.browser(provider, code: code, verifier: verifier), probe: probe)
             case let .failed(message):
                 self.error = message
             case .cancelled, .linked:
@@ -227,7 +241,7 @@ final class SignInModel {
             case let .apple(token, nonce):
                 try await AtticClient.signInWithApple(probe: probe, identityToken: token, nonce: nonce,
                                                       totpCode: code, deviceName: DeviceName.current)
-            case let .google(authCode, verifier):
+            case let .browser(_, authCode, verifier):
                 try await AtticClient.exchangeCode(probe: probe, code: authCode, codeVerifier: verifier,
                                                    totpCode: code, deviceName: DeviceName.current)
             }

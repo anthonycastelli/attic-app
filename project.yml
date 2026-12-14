@@ -88,6 +88,9 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         ENABLE_HARDENED_RUNTIME: YES
         INFOPLIST_KEY_LSUIElement[sdk=iphone*]: NO
+        # Developer ID can't carry Sign in with Apple, so the Mac app has its own
+        # entitlements without it and signs in with Apple in the browser sheet instead.
+        CODE_SIGN_ENTITLEMENTS[sdk=macosx*]: Attic/Attic-macOS.entitlements
 
   # Attic in Finder (Locations) and in the Files app.
   AtticFileProvider:
