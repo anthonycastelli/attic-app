@@ -35,6 +35,11 @@ iPad it's a file browser with Files app support, sharing, activity and account t
   Download frees the space but leaves the file in Attic, ready to download again when you
   open it. Either can be hidden in Settings › Finder.
 
+### Changed
+
+- Copy Attic Link copies without opening a window in Finder or the Files app. A
+  notification says the link was copied and shows it.
+
 ### Fixed
 
 - On the Mac, Settings and the Welcome window open in front and ready to use, instead of

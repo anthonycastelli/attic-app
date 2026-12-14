@@ -1,4 +1,6 @@
 import AppKit
+import AtticKit
+import UserNotifications
 
 final class MacAppDelegate: NSObject, NSApplicationDelegate {
     private var windowObservers: [NSObjectProtocol] = []
@@ -21,6 +23,9 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
             let closing = note.object as? NSWindow
             MainActor.assumeIsolated { AppWindows.updateActivationPolicy(closing: closing) }
         })
+
+        // Copy Attic Link in Finder says it's done with a notification. macOS asks only once.
+        if AccountStore().load() != nil { MacNotifications.requestAuthorization() }
 
         #if DEBUG
             if let folder = SnapshotMode.folder {
@@ -65,5 +70,12 @@ enum AppWindows {
     /// A titled document-style window, not the menu bar's panel, a menu or a tooltip.
     private static func isAppWindow(_ window: NSWindow) -> Bool {
         !(window is NSPanel) && window.styleMask.contains(.titled) && window.canBecomeMain
+    }
+}
+
+enum MacNotifications {
+    /// Asks to post notifications, such as Finder's "Link copied". Does nothing once answered.
+    static func requestAuthorization() {
+        Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) }
     }
 }

@@ -16,7 +16,8 @@
 
 - String Catalogs, keyed by the English text (no dotted IDs). English only for now.
 - Each target has its own: `Attic/Resources/Localizable.xcstrings` and `InfoPlist.xcstrings`,
-  `AtticFileProviderUI/Localizable.xcstrings`, and an `InfoPlist.xcstrings` in each extension.
+  `AtticFileProviderUI/Localizable.xcstrings`, `AtticFileProvider/Localizable.xcstrings`, and
+  an `InfoPlist.xcstrings` in each extension.
   `AtticKit` and `AtticUI` have `Resources/Localizable.xcstrings`.
 - Every word a person sees goes through `LocalizedStringKey`, `LocalizedStringResource` or
   `String(localized:)`. Code in the Swift package names its own bundle
@@ -24,8 +25,9 @@
   resolves against the app and never translates. Product names and placeholders like
   `attic.example.com` are marked "Don't translate".
 - Finder action names (`NSExtensionFileProviderActionName` in `project.yml`) are looked up as
-  keys in `AtticFileProviderUI/Localizable.xcstrings`. Builds don't extract them, so add each
-  one there by hand ("manual").
+  keys in the `Localizable.xcstrings` of the extension that declares them: Copy Attic Link in
+  `AtticFileProvider`, the rest in `AtticFileProviderUI`. Builds don't extract them, so add
+  each one there by hand ("manual").
 - Xcode adds new strings to the catalogs when it builds. From the command line, build, then
   run `xcrun xcstringstool sync <catalog> --stringsdata <file>…` with the target's
   `.stringsdata` files from DerivedData.

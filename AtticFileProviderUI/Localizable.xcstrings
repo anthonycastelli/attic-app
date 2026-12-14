@@ -30,10 +30,6 @@
     "Can edit" : {},
     "Can view" : {},
     "Cancel" : {},
-    "Copy Attic Link" : {
-      "comment" : "A Finder action name in the right-click menu, declared in Info.plist. Finder looks it up by this key.",
-      "extractionState" : "manual"
-    },
     "Copy Link" : {},
     "Copy Password" : {},
     "Copy Private Link…" : {
@@ -57,7 +53,6 @@
       "comment" : "A Finder action name in the right-click menu, declared in Info.plist. Finder looks it up by this key.",
       "extractionState" : "manual"
     },
-    "Link copied" : {},
     "Links" : {},
     "Modified" : {},
     "New" : {},
@@ -88,7 +83,6 @@
     "Something went wrong" : {},
     "There are no earlier versions of this file." : {},
     "This folder is inside a shared folder, so it's shared with the same people. Open the shared folder to change who has it." : {},
-    "This link works only on your home network until remote access is set up." : {},
     "Tomorrow" : {},
     "Username" : {},
     "Version History" : {},

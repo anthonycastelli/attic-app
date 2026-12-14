@@ -113,6 +113,13 @@ targets:
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).FileProviderExtension
           NSExtensionFileProviderSupportsEnumeration: true
           NSExtensionFileProviderDocumentGroup: $(ATTIC_APP_GROUP)
+          # Actions that run here with no window (FileProviderExtension+Actions.swift); the
+          # ones that need a sheet are in AtticFileProviderUI. Finder looks each ActionName up
+          # as a key in this extension's Localizable.strings (AtticFileProvider/Localizable.xcstrings).
+          NSExtensionFileProviderActions:
+            - NSExtensionFileProviderActionIdentifier: com.anthony.Attic.action.copyLink
+              NSExtensionFileProviderActionName: Copy Attic Link
+              NSExtensionFileProviderActionActivationRule: "fileproviderItems.@count > 0 AND SUBQUERY ( fileproviderItems, $item, $item.userInfo.canShare == YES ).@count == fileproviderItems.@count"
           # Labels beside an item's icon in Finder. Must match `Decoration` in the code.
           NSFileProviderDecorations:
             - Identifier: com.anthony.Attic.FileProvider.shared
@@ -129,8 +136,8 @@ targets:
         # The extension's work happens off the main actor.
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
 
-  # The right-click actions: Copy Attic Link, Private Link, Share with, File Info,
-  # Version History, and on the Mac Keep Downloaded and Remove Download. Settings › Finder hides any of them through the items' userInfo.
+  # The other right-click actions (Copy Attic Link runs in AtticFileProvider): Private Link,
+  # Share with, View on Attic, File Info, Version History, and on the Mac Keep Downloaded and Remove Download. Settings › Finder hides any of them through the items' userInfo.
   AtticFileProviderUI:
     type: app-extension
     supportedDestinations: [macOS, iOS]
@@ -163,9 +170,6 @@ targets:
           # Finder looks each ActionName up as a key in this extension's Localizable.strings,
           # so every name needs an entry in AtticFileProviderUI/Localizable.xcstrings.
           NSExtensionFileProviderActions:
-            - NSExtensionFileProviderActionIdentifier: com.anthony.Attic.action.copyLink
-              NSExtensionFileProviderActionName: Copy Attic Link
-              NSExtensionFileProviderActionActivationRule: "fileproviderItems.@count > 0 AND SUBQUERY ( fileproviderItems, $item, $item.userInfo.canShare == YES ).@count == fileproviderItems.@count"
             - NSExtensionFileProviderActionIdentifier: com.anthony.Attic.action.privateLink
               NSExtensionFileProviderActionName: Copy Private Link…
               NSExtensionFileProviderActionActivationRule: "fileproviderItems.@count == 1 AND SUBQUERY ( fileproviderItems, $item, $item.userInfo.canShare == YES AND $item.userInfo.showPrivateLink == YES ).@count == 1"

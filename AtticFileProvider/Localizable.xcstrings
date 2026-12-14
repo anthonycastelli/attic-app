@@ -1,0 +1,13 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%lld links copied" : {},
+    "Copy Attic Link" : {
+      "comment" : "A Finder action name in the right-click menu, declared in Info.plist. Finder looks it up by this key.",
+      "extractionState" : "manual"
+    },
+    "Link copied" : {},
+    "Works only on your home network until remote access is set up." : {}
+  },
+  "version" : "1.0"
+}

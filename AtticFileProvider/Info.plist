@@ -32,6 +32,17 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSExtension</key>
 	<dict>
+		<key>NSExtensionFileProviderActions</key>
+		<array>
+			<dict>
+				<key>NSExtensionFileProviderActionActivationRule</key>
+				<string>fileproviderItems.@count &gt; 0 AND SUBQUERY ( fileproviderItems, $item, $item.userInfo.canShare == YES ).@count == fileproviderItems.@count</string>
+				<key>NSExtensionFileProviderActionIdentifier</key>
+				<string>com.anthony.Attic.action.copyLink</string>
+				<key>NSExtensionFileProviderActionName</key>
+				<string>Copy Attic Link</string>
+			</dict>
+		</array>
 		<key>NSExtensionFileProviderDocumentGroup</key>
 		<string>$(ATTIC_APP_GROUP)</string>
 		<key>NSExtensionFileProviderSupportsEnumeration</key>

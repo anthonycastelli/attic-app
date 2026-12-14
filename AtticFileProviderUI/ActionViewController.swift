@@ -9,8 +9,8 @@ import SwiftUI
     import UIKit
 #endif
 
-/// Runs Attic's right-click actions in Finder and the Files app. Copy Attic Link and View on
-/// Attic finish at once (in Files, a home-only link says so first); the others show a small sheet.
+/// Runs Attic's right-click actions in Finder and the Files app. View on Attic finishes at
+/// once; the others show a small sheet. Copy Attic Link is in the File Provider extension.
 final class ActionViewController: FPUIActionExtensionViewController {
     private var client: AtticClient?
     private var identifiers = ItemIdentifiers(rootID: UUID())
@@ -53,33 +53,8 @@ final class ActionViewController: FPUIActionExtensionViewController {
         let id = ids[0]
         switch action {
         case .copyLink:
-            // Made out here: inside the Task, which holds self, a weak capture means nothing.
-            let done: () -> Void = { [weak self] in self?.finish() }
-            Task {
-                do {
-                    // One at a time: a selection is a handful of items, and order matters.
-                    var links: [ShareLinkDTO] = []
-                    for id in ids { try await links.append(client.copyLink(for: id)) }
-                    Pasteboard.copy(links.map(\.url.absoluteString).joined(separator: "\n"))
-                    for link in links { ActivityLog.record(.linkCopied, name: link.itemName) }
-                    #if os(macOS)
-                        // On the Mac the copy is the whole action: no sheet to dismiss.
-                        self.finish()
-                    #else
-                    if links.contains(where: \.isHomeOnly) {
-                        self.show(ActionMessage(
-                            title: "Link copied",
-                            message: String(localized: "This link works only on your home network until remote access is set up."),
-                            onDone: done,
-                        ))
-                    } else {
-                        self.finish()
-                    }
-                    #endif
-                } catch {
-                    self.showError(error)
-                }
-            }
+            // Runs in the File Provider extension, with no window, and isn't declared here.
+            self.cancel(CocoaError(.featureUnsupported))
         case .viewOnAttic:
             Task {
                 if let url = await client.webURL(for: id) { Pasteboard.open(url, from: self) }

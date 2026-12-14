@@ -28,14 +28,6 @@
 		<array>
 			<dict>
 				<key>NSExtensionFileProviderActionActivationRule</key>
-				<string>fileproviderItems.@count &gt; 0 AND SUBQUERY ( fileproviderItems, $item, $item.userInfo.canShare == YES ).@count == fileproviderItems.@count</string>
-				<key>NSExtensionFileProviderActionIdentifier</key>
-				<string>com.anthony.Attic.action.copyLink</string>
-				<key>NSExtensionFileProviderActionName</key>
-				<string>Copy Attic Link</string>
-			</dict>
-			<dict>
-				<key>NSExtensionFileProviderActionActivationRule</key>
 				<string>fileproviderItems.@count == 1 AND SUBQUERY ( fileproviderItems, $item, $item.userInfo.canShare == YES AND $item.userInfo.showPrivateLink == YES ).@count == 1</string>
 				<key>NSExtensionFileProviderActionIdentifier</key>
 				<string>com.anthony.Attic.action.privateLink</string>

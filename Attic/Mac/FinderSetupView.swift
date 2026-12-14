@@ -79,6 +79,7 @@ struct FinderSetupView: View {
             defer { self.isAdding = false }
             do {
                 try await self.model.domains.add()
+                MacNotifications.requestAuthorization()
                 await self.model.domains.openRootFolder()
                 self.onFinish()
             } catch {
