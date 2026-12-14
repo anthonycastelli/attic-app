@@ -184,7 +184,7 @@ struct FolderView: View {
                         VStack(alignment: .leading) {
                             Text(name)
                             ProgressView(value: fraction)
-                            Text("Uploading · \(Int(fraction * 100))%").font(.caption).foregroundStyle(.secondary)
+                            Text("Uploading · \(fraction, format: .percent.precision(.fractionLength(0)))").font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }

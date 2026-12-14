@@ -43,5 +43,6 @@ iPad it's a file browser with Files app support, sharing, activity and account t
   only uploads and downloads.
 - Changes made on another device show up promptly again. Waiting for them timed out every
   30 seconds on a quiet server, and a change made right then could be missed.
+- On iPhone and iPad, upload progress shows its percentage the way your language writes it.
 
 [Unreleased]: https://github.com/anthonycastelli/attic-app/commits/main
