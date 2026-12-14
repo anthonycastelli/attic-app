@@ -120,6 +120,13 @@ targets:
             - NSExtensionFileProviderActionIdentifier: com.anthony.Attic.action.copyLink
               NSExtensionFileProviderActionName: Copy Attic Link
               NSExtensionFileProviderActionActivationRule: "fileproviderItems.@count > 0 AND SUBQUERY ( fileproviderItems, $item, $item.userInfo.canShare == YES ).@count == fileproviderItems.@count"
+            # Mac only: canKeepDownloaded is set only there.
+            - NSExtensionFileProviderActionIdentifier: com.anthony.Attic.action.keepDownloaded
+              NSExtensionFileProviderActionName: Keep Downloaded
+              NSExtensionFileProviderActionActivationRule: "fileproviderItems.@count > 0 AND SUBQUERY ( fileproviderItems, $item, $item.userInfo.canKeepDownloaded == YES AND $item.userInfo.keepsDownloaded == NO AND $item.userInfo.showKeepDownloaded == YES ).@count == fileproviderItems.@count"
+            - NSExtensionFileProviderActionIdentifier: com.anthony.Attic.action.removeDownload
+              NSExtensionFileProviderActionName: Remove Download
+              NSExtensionFileProviderActionActivationRule: "fileproviderItems.@count > 0 AND SUBQUERY ( fileproviderItems, $item, $item.userInfo.canKeepDownloaded == YES AND $item.userInfo.showRemoveDownload == YES ).@count == fileproviderItems.@count"
           # Labels beside an item's icon in Finder. Must match `Decoration` in the code.
           NSFileProviderDecorations:
             - Identifier: com.anthony.Attic.FileProvider.shared
@@ -136,8 +143,9 @@ targets:
         # The extension's work happens off the main actor.
         SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
 
-  # The other right-click actions (Copy Attic Link runs in AtticFileProvider): Private Link,
-  # Share with, View on Attic, File Info, Version History, and on the Mac Keep Downloaded and Remove Download. Settings › Finder hides any of them through the items' userInfo.
+  # The other right-click actions (Copy Attic Link, Keep Downloaded and Remove Download run in
+  # AtticFileProvider): Private Link, Share with, View on Attic, File Info and Version History.
+  # Settings › Finder hides any of them through the items' userInfo.
   AtticFileProviderUI:
     type: app-extension
     supportedDestinations: [macOS, iOS]
@@ -185,12 +193,6 @@ targets:
             - NSExtensionFileProviderActionIdentifier: com.anthony.Attic.action.versionHistory
               NSExtensionFileProviderActionName: Version History…
               NSExtensionFileProviderActionActivationRule: "fileproviderItems.@count == 1 AND SUBQUERY ( fileproviderItems, $item, $item.userInfo.isFolder == NO AND $item.userInfo.showVersionHistory == YES ).@count == 1"
-            - NSExtensionFileProviderActionIdentifier: com.anthony.Attic.action.keepDownloaded
-              NSExtensionFileProviderActionName: Keep Downloaded
-              NSExtensionFileProviderActionActivationRule: "fileproviderItems.@count > 0 AND SUBQUERY ( fileproviderItems, $item, $item.userInfo.canKeepDownloaded == YES AND $item.userInfo.keepsDownloaded == NO AND $item.userInfo.showKeepDownloaded == YES ).@count == fileproviderItems.@count"
-            - NSExtensionFileProviderActionIdentifier: com.anthony.Attic.action.removeDownload
-              NSExtensionFileProviderActionName: Remove Download
-              NSExtensionFileProviderActionActivationRule: "fileproviderItems.@count > 0 AND SUBQUERY ( fileproviderItems, $item, $item.userInfo.canKeepDownloaded == YES AND $item.userInfo.showRemoveDownload == YES ).@count == fileproviderItems.@count"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.anthony.Attic.FileProviderUI

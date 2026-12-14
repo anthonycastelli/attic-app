@@ -10,7 +10,8 @@ import SwiftUI
 #endif
 
 /// Runs Attic's right-click actions in Finder and the Files app. View on Attic finishes at
-/// once; the others show a small sheet. Copy Attic Link is in the File Provider extension.
+/// once; the others show a small sheet. Copy Attic Link, Keep Downloaded and Remove Download
+/// are in the File Provider extension.
 final class ActionViewController: FPUIActionExtensionViewController {
     private var client: AtticClient?
     private var identifiers = ItemIdentifiers(rootID: UUID())
@@ -52,9 +53,6 @@ final class ActionViewController: FPUIActionExtensionViewController {
     private func perform(_ action: FinderAction, on ids: [UUID], client: AtticClient) {
         let id = ids[0]
         switch action {
-        case .copyLink:
-            // Runs in the File Provider extension, with no window, and isn't declared here.
-            self.cancel(CocoaError(.featureUnsupported))
         case .viewOnAttic:
             Task {
                 if let url = await client.webURL(for: id) { Pasteboard.open(url, from: self) }
@@ -68,33 +66,14 @@ final class ActionViewController: FPUIActionExtensionViewController {
             self.show(FileInfoView(client: client, itemID: id) { [weak self] in self?.finish() })
         case .versionHistory:
             self.show(VersionHistoryView(client: client, itemID: id) { [weak self] in self?.finish() })
-        case .keepDownloaded, .removeDownload:
-            #if os(macOS)
-                let domainIdentifier = self.extensionContext.domainIdentifier ?? NSFileProviderDomainIdentifier(AppGroup.domainIdentifier)
-                guard let downloads = DownloadActions(identifiers: self.identifiers, domainIdentifier: domainIdentifier) else {
-                    self.cancel(CocoaError(.featureUnsupported))
-                    return
-                }
-                Task {
-                    do {
-                        if action == .keepDownloaded { try await downloads.keep(ids) } else { try await downloads.remove(ids) }
-                        self.finish()
-                    } catch {
-                        self.showError(error)
-                    }
-                }
-            #else
-                self.cancel(CocoaError(.featureUnsupported))
-            #endif
+        case .copyLink, .keepDownloaded, .removeDownload:
+            // Run in the File Provider extension, with no window, and aren't declared here.
+            self.cancel(CocoaError(.featureUnsupported))
         }
     }
 
     override func prepare(forError error: any Error) {
         self.show(ActionMessage(title: "Attic", message: error.localizedDescription) { [weak self] in self?.finish() })
-    }
-
-    private func showError(_ error: any Error) {
-        self.show(ActionMessage(title: "Something went wrong", message: error.localizedDescription) { [weak self] in self?.finish() })
     }
 
     private func finish() {

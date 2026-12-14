@@ -9,7 +9,8 @@ import UserNotifications
 #endif
 
 /// Right-click actions that run here, with no window: Finder and Files show nothing while
-/// they work. The rest, which need a sheet, are in the AtticFileProviderUI extension.
+/// they work. Copy Attic Link, and on the Mac Keep Downloaded and Remove Download. The rest,
+/// which need a sheet, are in the AtticFileProviderUI extension.
 extension FileProviderExtension: NSFileProviderCustomAction {
     func performAction(
         identifier actionIdentifier: NSFileProviderExtensionActionIdentifier,
@@ -20,13 +21,27 @@ extension FileProviderExtension: NSFileProviderCustomAction {
         return self.perform {
             do {
                 let client = try self.requireClient()
-                guard FinderAction(rawValue: actionIdentifier.rawValue) == .copyLink else {
-                    throw CocoaError(.featureUnsupported)
-                }
                 let ids = itemIdentifiers.compactMap { self.identifiers.id(for: $0) }
                 guard !ids.isEmpty, ids.count == itemIdentifiers.count else { throw NSFileProviderError(.noSuchItem) }
-                try await self.copyLinks(for: ids, client: client)
-                completionHandler(nil)
+                switch FinderAction(rawValue: actionIdentifier.rawValue) {
+                case .copyLink:
+                    try await self.copyLinks(for: ids, client: client)
+                    completionHandler(nil)
+                #if os(macOS)
+                    case .keepDownloaded, .removeDownload:
+                        guard let downloads = DownloadActions(identifiers: self.identifiers, domain: self.domain) else {
+                            throw CocoaError(.featureUnsupported)
+                        }
+                        let keep = actionIdentifier.rawValue == FinderAction.keepDownloaded.rawValue
+                        try await keep ? downloads.keep(ids) : downloads.markForRemoval(ids)
+                        // Done for Finder. Freeing the space waits on the system seeing the new
+                        // policy, which this extension reports, so it carries on afterwards.
+                        completionHandler(nil)
+                        if !keep { await downloads.evict(ids) }
+                #endif
+                default:
+                    throw CocoaError(.featureUnsupported)
+                }
             } catch {
                 completionHandler(ProviderError.map(error))
             }

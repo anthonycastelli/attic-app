@@ -49,10 +49,6 @@
     "In 7 days" : {},
     "In 90 days" : {},
     "It may not have finished syncing. Try again in a moment." : {},
-    "Keep Downloaded" : {
-      "comment" : "A Finder action name in the right-click menu, declared in Info.plist. Finder looks it up by this key.",
-      "extractionState" : "manual"
-    },
     "Links" : {},
     "Modified" : {},
     "New" : {},
@@ -69,10 +65,6 @@
     "Person" : {},
     "Private Link" : {},
     "Remove" : {},
-    "Remove Download" : {
-      "comment" : "A Finder action name in the right-click menu, declared in Info.plist. Finder looks it up by this key.",
-      "extractionState" : "manual"
-    },
     "Restore" : {},
     "Restoring keeps the current version in this list." : {},
     "Role" : {},
@@ -80,7 +72,6 @@
       "comment" : "Also a Finder action name in the right-click menu, declared in Info.plist."
     },
     "Shared With" : {},
-    "Something went wrong" : {},
     "There are no earlier versions of this file." : {},
     "This folder is inside a shared folder, so it's shared with the same people. Open the shared folder to change who has it." : {},
     "Tomorrow" : {},

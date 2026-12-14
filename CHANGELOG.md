@@ -39,6 +39,7 @@ iPad it's a file browser with Files app support, sharing, activity and account t
 
 - Copy Attic Link copies without opening a window in Finder or the Files app. A
   notification says the link was copied and shows it.
+- On the Mac, Keep Downloaded and Remove Download work without opening a window.
 
 ### Fixed
 

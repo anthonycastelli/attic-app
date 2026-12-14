@@ -66,22 +66,6 @@
 				<key>NSExtensionFileProviderActionName</key>
 				<string>Version History…</string>
 			</dict>
-			<dict>
-				<key>NSExtensionFileProviderActionActivationRule</key>
-				<string>fileproviderItems.@count &gt; 0 AND SUBQUERY ( fileproviderItems, $item, $item.userInfo.canKeepDownloaded == YES AND $item.userInfo.keepsDownloaded == NO AND $item.userInfo.showKeepDownloaded == YES ).@count == fileproviderItems.@count</string>
-				<key>NSExtensionFileProviderActionIdentifier</key>
-				<string>com.anthony.Attic.action.keepDownloaded</string>
-				<key>NSExtensionFileProviderActionName</key>
-				<string>Keep Downloaded</string>
-			</dict>
-			<dict>
-				<key>NSExtensionFileProviderActionActivationRule</key>
-				<string>fileproviderItems.@count &gt; 0 AND SUBQUERY ( fileproviderItems, $item, $item.userInfo.canKeepDownloaded == YES AND $item.userInfo.showRemoveDownload == YES ).@count == fileproviderItems.@count</string>
-				<key>NSExtensionFileProviderActionIdentifier</key>
-				<string>com.anthony.Attic.action.removeDownload</string>
-				<key>NSExtensionFileProviderActionName</key>
-				<string>Remove Download</string>
-			</dict>
 		</array>
 		<key>NSExtensionPointIdentifier</key>
 		<string>com.apple.fileprovider-actionsui</string>
