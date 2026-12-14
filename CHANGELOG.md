@@ -9,6 +9,8 @@ Releasing renames Unreleased to the version and date and sets `MARKETING_VERSION
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-14
+
 The first release. On the Mac, Attic lives in the menu bar and puts your server in Finder
 through a File Provider: files download when opened, edits, moves and deletes sync back,
 and Finder's right-click menu copies links, shares folders and shows versions. On iPhone and
@@ -81,4 +83,5 @@ iPad it's a file browser with Files app support, sharing, activity and account t
   Finder's preview. It used to fail with "Unable to Remove Download"; the file is now freed as
   soon as it's closed.
 
-[Unreleased]: https://github.com/anthonycastelli/attic-app/commits/main
+[Unreleased]: https://github.com/anthonycastelli/attic-app/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/anthonycastelli/attic-app/releases/tag/v0.1.0
