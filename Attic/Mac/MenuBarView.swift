@@ -206,6 +206,10 @@ extension ActivityLog.Kind {
         case .downloaded: "arrow.down.circle"
         case .conflict: "exclamationmark.triangle"
         case .linkCopied: "link"
+        case .created: "folder.badge.plus"
+        case .renamed: "pencil"
+        case .moved: "folder"
+        case .deleted: "trash"
         }
     }
 
@@ -215,6 +219,10 @@ extension ActivityLog.Kind {
         case .downloaded: String(localized: "Downloaded")
         case .conflict: String(localized: "Kept both versions")
         case .linkCopied: String(localized: "Link copied")
+        case .created: String(localized: "Created")
+        case .renamed: String(localized: "Renamed")
+        case .moved: String(localized: "Moved")
+        case .deleted: String(localized: "Moved to Trash")
         }
     }
 }

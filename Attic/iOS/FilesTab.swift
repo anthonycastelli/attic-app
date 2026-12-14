@@ -120,6 +120,8 @@ struct FolderView: View {
     @State private var sharing: ItemDTO?
     /// The item whose name is being edited in place, as Files does for Rename and New Folder.
     @State private var renaming: ItemDTO?
+    /// A folder just made by New Folder: its first name counts as creating it, not a rename.
+    @State private var newFolder: UUID?
     @State private var newName = ""
     /// The whole name is selected when editing starts, so typing replaces it.
     @State private var nameSelection: TextSelection?
@@ -199,7 +201,7 @@ struct FolderView: View {
         .navigationTitle(self.title)
         .refreshable { await self.folder.load(self.model.client) }
         .task {
-            if self.showsRecents { self.recents = ActivityLog.entries().filter { $0.kind != .linkCopied } }
+            if self.showsRecents { self.recents = ActivityLog.entries().filter(\.kind.isFile) }
             await self.folder.load(self.model.client)
         }
         .toolbar {
@@ -324,9 +326,16 @@ struct FolderView: View {
         self.renaming = nil
         self.nameFocused = false
         let name = self.newName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, name != item.name else { return }
+        let isNew = item.id == self.newFolder
+        self.newFolder = nil
+        guard !name.isEmpty, name != item.name else {
+            if isNew { ActivityLog.record(.created, name: item.name) }
+            return
+        }
         do {
-            _ = try await self.model.client?.update(item.id, UpdateItemRequest(name: name, baseMetadataVersion: item.metadataVersion))
+            if let renamed = try await self.model.client?.update(item.id, UpdateItemRequest(name: name, baseMetadataVersion: item.metadataVersion)) {
+                ActivityLog.record(isNew ? .created : .renamed, name: renamed.name)
+            }
         } catch {
             self.folder.error = error.localizedDescription
         }
@@ -349,6 +358,7 @@ struct FolderView: View {
             withAnimation(.snappy) {
                 self.folder.items.insert(created, at: self.folder.items.firstIndex { $0.kind != .folder || $0.name.lowercased() > name.lowercased() } ?? self.folder.items.endIndex)
             }
+            self.newFolder = created.id
             self.startRenaming(created)
         } catch {
             self.folder.error = error.localizedDescription
@@ -379,7 +389,10 @@ struct FolderView: View {
     private func delete(_ item: ItemDTO) {
         Task {
             do {
-                try await self.model.client?.delete(item.id, baseContentVersion: item.kind == .file ? item.contentVersion : nil)
+                if let client = self.model.client {
+                    try await client.delete(item.id, baseContentVersion: item.kind == .file ? item.contentVersion : nil)
+                    ActivityLog.record(.deleted, name: item.name)
+                }
             } catch {
                 self.folder.error = error.localizedDescription
             }

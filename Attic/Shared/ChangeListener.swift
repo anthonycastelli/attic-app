@@ -35,9 +35,9 @@ final class ChangeListener: @unchecked Sendable {
                         await onNeedsSignIn(error)
                         if error == .notSignedIn { return }
                     }
+                    // The anchor stays: the next wait reports anything that changed meanwhile.
                     try? await Task.sleep(for: backoff)
                     backoff = min(backoff * 2, .seconds(60))
-                    anchor = nil
                 }
             }
         }

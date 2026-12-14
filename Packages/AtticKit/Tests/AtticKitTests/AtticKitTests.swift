@@ -117,4 +117,14 @@ struct AtticKitTests {
         #expect(!AtticClientError.needsSignIn(URLError(.timedOut)))
         #expect(AtticClientError.differentServer(host: "nas.local").localizedDescription.contains("nas.local"))
     }
+
+    @Test func activityRecordsRenamesAndDeletions() throws {
+        let defaults = try #require(UserDefaults(suiteName: "activity-\(UUID())"))
+        ActivityLog.record(.renamed, name: "Taxes", defaults: defaults)
+        ActivityLog.record(.deleted, name: "old.pdf", defaults: defaults)
+        let entries = ActivityLog.entries(defaults: defaults)
+        #expect(entries.map(\.kind) == [.deleted, .renamed])
+        #expect(entries.map(\.name) == ["old.pdf", "Taxes"])
+        #expect(!entries.contains { $0.kind.isFile })
+    }
 }

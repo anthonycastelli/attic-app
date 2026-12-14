@@ -39,7 +39,7 @@ extension FileProviderExtension {
                     guard let url else { throw NSFileProviderError(.noSuchItem) }
                     created = try await self.uploadNew(url, named: name, in: parent, client: client, progress: progress)
                 }
-                ActivityLog.record(.uploaded, name: created.name)
+                ActivityLog.record(template.contentType == .folder ? .created : .uploaded, name: created.name)
                 completionHandler(FileProviderItem(created, identifiers: self.identifiers), [], false, nil)
             } catch {
                 completionHandler(nil, [], false, ProviderError.map(error))
@@ -120,7 +120,9 @@ extension FileProviderExtension {
                         }
                         request.parentID = parent
                     }
-                    current = try await self.applyMetadata(request, to: id, client: client)
+                    let moved = try await self.applyMetadata(request, to: id, client: client)
+                    ActivityLog.record(changedFields.contains(.parentItemIdentifier) ? .moved : .renamed, name: moved.name)
+                    current = moved
                 }
 
                 let result: ItemDTO
@@ -191,8 +193,11 @@ extension FileProviderExtension {
                 guard let id = self.identifiers.id(for: identifier), id != self.identifiers.rootID else {
                     throw NSFileProviderError(.deletionRejected)
                 }
+                // The name, for Recent Activity: the delete only carries the identifier.
+                let name = try? await client.item(id).name
                 // Deleting goes to the server's trash, where it can be restored for 30 days.
                 try await client.delete(id, baseContentVersion: baseContent)
+                if let name { ActivityLog.record(.deleted, name: name) }
                 completionHandler(nil)
             } catch let error as AtticClientError where error.code == .notFound {
                 completionHandler(nil) // already gone

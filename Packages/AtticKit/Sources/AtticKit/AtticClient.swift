@@ -293,7 +293,7 @@ public final class AtticClient: Sendable {
 
     @discardableResult
     func send(_ method: String, _ path: String, query: [URLQueryItem] = [], body: (some Encodable & Sendable)? = String?.none,
-              authenticated: Bool = true) async throws -> Data
+              authenticated: Bool = true, timeout: TimeInterval? = nil) async throws -> Data
     {
         let encoded = try body.map { try AtticJSON.makeEncoder().encode($0) }
         let (data, response) = try await self.perform({ base in
@@ -301,6 +301,7 @@ public final class AtticClient: Sendable {
             if !query.isEmpty { url.append(queryItems: query) }
             var request = URLRequest(url: url)
             request.httpMethod = method
+            if let timeout { request.timeoutInterval = timeout }
             if let encoded {
                 request.httpBody = encoded
                 request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -311,8 +312,8 @@ public final class AtticClient: Sendable {
         return data
     }
 
-    func get<T: Decodable>(_: T.Type, _ path: String, query: [URLQueryItem] = []) async throws -> T {
-        let data = try await self.send("GET", path, query: query)
+    func get<T: Decodable>(_: T.Type, _ path: String, query: [URLQueryItem] = [], timeout: TimeInterval? = nil) async throws -> T {
+        let data = try await self.send("GET", path, query: query, timeout: timeout)
         return try AtticJSON.makeDecoder().decode(T.self, from: data)
     }
 
@@ -434,11 +435,14 @@ public final class AtticClient: Sendable {
     }
 
     /// Waits up to `timeout` seconds for anything newer than `anchor`.
+    ///
+    /// The server sends nothing while it waits, so the request outlasts the session's
+    /// 30-second idle limit, or every quiet wait would fail as a timeout.
     public func waitForChanges(since anchor: Int64, timeout: Int = 50) async throws -> ChangesWaitResponse {
         try await self.get(ChangesWaitResponse.self, Endpoint.changesWait, query: [
             URLQueryItem(name: "since", value: String(anchor)),
             URLQueryItem(name: "timeout", value: String(timeout)),
-        ])
+        ], timeout: TimeInterval(timeout + 20))
     }
 
     // MARK: Content

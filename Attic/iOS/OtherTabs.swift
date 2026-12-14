@@ -143,7 +143,7 @@ struct LinkRow: View {
     }
 }
 
-/// The Activity tab: what this iPhone uploaded, downloaded and shared.
+/// The Activity tab: what this iPhone uploaded, downloaded, shared, renamed and deleted.
 struct ActivityTab: View {
     @State private var entries: [ActivityLog.Entry] = []
 
@@ -176,6 +176,10 @@ struct ActivityTab: View {
         case .downloaded: "arrow.down.circle"
         case .conflict: "exclamationmark.triangle"
         case .linkCopied: "link"
+        case .created: "folder.badge.plus"
+        case .renamed: "pencil"
+        case .moved: "folder"
+        case .deleted: "trash"
         }
     }
 
@@ -185,6 +189,10 @@ struct ActivityTab: View {
         case .downloaded: String(localized: "Downloaded")
         case .conflict: String(localized: "Kept both versions")
         case .linkCopied: String(localized: "Link copied")
+        case .created: String(localized: "Created")
+        case .renamed: String(localized: "Renamed")
+        case .moved: String(localized: "Moved")
+        case .deleted: String(localized: "Moved to Trash")
         }
     }
 }

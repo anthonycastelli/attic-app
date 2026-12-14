@@ -1,13 +1,25 @@
 import Foundation
 
-/// The menu bar's Recent Activity: what this device downloaded, uploaded or kept as a
-/// conflicted copy. Written by the File Provider, read by the app, through the app group.
+/// The menu bar's Recent Activity: what this device downloaded, uploaded, created, renamed,
+/// moved, deleted or kept as a conflicted copy. Written by the File Provider, read by the app, through the app group.
 public enum ActivityLog {
     public enum Kind: String, Codable, Sendable {
         case uploaded
         case downloaded
         case conflict
         case linkCopied
+        case created
+        case renamed
+        case moved
+        case deleted
+
+        /// Kinds that put a file on this device, for Recents.
+        public var isFile: Bool {
+            switch self {
+            case .uploaded, .downloaded, .conflict: true
+            case .linkCopied, .created, .renamed, .moved, .deleted: false
+            }
+        }
     }
 
     public struct Entry: Codable, Sendable, Hashable, Identifiable {

@@ -35,5 +35,9 @@ iPad it's a file browser with Files app support, sharing, activity and account t
 
 - On the Mac, Settings and the Welcome window open in front and ready to use, instead of
   behind other apps and greyed out. Attic shows in the Dock while one of them is open.
+- Recent Activity and the Activity tab show renames, moves, new folders and deletions, not
+  only uploads and downloads.
+- Changes made on another device show up promptly again. Waiting for them timed out every
+  30 seconds on a quiet server, and a change made right then could be missed.
 
 [Unreleased]: https://github.com/anthonycastelli/attic-app/commits/main
