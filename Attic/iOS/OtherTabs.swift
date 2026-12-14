@@ -98,11 +98,24 @@ struct SharedTab: View {
     }
 
     static func summary(_ link: ShareLinkDTO) -> String {
-        var parts = [link.kind == .private ? String(localized: "Password") : String(localized: "Anyone with the link")]
+        var parts: [String]
+        if link.isFileRequest == true {
+            parts = [String(localized: "File request"),
+                     String(AttributedString(localized: "^[\(link.uploadCount ?? 0) file](inflect: true) received").characters)]
+        } else {
+            parts = [link.kind == .private ? String(localized: "Password") : String(localized: "Anyone with the link")]
+        }
         if let expires = link.expiresAt { parts.append(String(localized: "expires \(expires.formatted(date: .abbreviated, time: .omitted))")) }
-        parts.append(link.downloadCount == 0
-            ? String(localized: "not opened yet")
-            : String(AttributedString(localized: "opened ^[\(link.downloadCount) time](inflect: true)").characters))
+        // Newer servers count page views; older ones only downloads.
+        let opened = link.viewCount ?? link.downloadCount
+        if opened == 0 {
+            parts.append(String(localized: "not opened yet"))
+        } else if let last = link.lastViewedAt {
+            parts.append(String(AttributedString(localized: "opened ^[\(opened) time](inflect: true), last \(last.formatted(.relative(presentation: .named)))").characters))
+        } else {
+            parts.append(String(AttributedString(localized: "opened ^[\(opened) time](inflect: true)").characters))
+        }
+        if let max = link.maxDownloads { parts.append(String(localized: "\(link.downloadCount) of \(max) downloads")) }
         return parts.joined(separator: " · ")
     }
 
@@ -121,7 +134,7 @@ struct LinkRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: self.link.kind == .private ? "lock.fill" : "link")
+            Image(systemName: self.link.isFileRequest == true ? "tray.and.arrow.down" : self.link.kind == .private ? "lock.fill" : "link")
                 .font(.title3)
                 .foregroundStyle(.tint)
                 .frame(width: 34)
@@ -143,31 +156,69 @@ struct LinkRow: View {
     }
 }
 
-/// The Activity tab: what this iPhone uploaded, downloaded, shared, renamed and deleted.
+/// The Activity tab: what others did in your Attic, from the server, then what this iPhone
+/// uploaded, downloaded, shared, renamed and deleted.
 struct ActivityTab: View {
+    @Environment(AppModel.self) private var model
+    @Environment(ServerActivity.self) private var server
     @State private var entries: [ActivityLog.Entry] = []
 
     var body: some View {
         NavigationStack {
-            List(self.entries) { entry in
-                HStack {
-                    Image(systemName: Self.symbol(entry.kind)).foregroundStyle(.secondary).frame(width: 28)
-                    VStack(alignment: .leading) {
-                        Text(entry.name)
-                        Text("\(Self.verb(entry.kind)) · \(entry.at.formatted(.relative(presentation: .named)))")
-                            .font(.caption).foregroundStyle(.secondary)
+            List {
+                if !self.server.notifications.isEmpty {
+                    Section("For You") {
+                        ForEach(self.server.notifications) { note in
+                            HStack(alignment: .top) {
+                                Image(systemName: ServerActivity.symbol(note.kind))
+                                    .foregroundStyle(note.readAt == nil ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                                    .frame(width: 28)
+                                VStack(alignment: .leading) {
+                                    Text(verbatim: note.text).fontWeight(note.readAt == nil ? .semibold : .regular)
+                                    Text(note.createdAt.formatted(.relative(presentation: .named)))
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
+                }
+                if !self.entries.isEmpty {
+                    Section(self.server.notifications.isEmpty ? "" : String(localized: "On This iPhone")) {
+                        ForEach(self.entries) { entry in
+                            HStack {
+                                Image(systemName: Self.symbol(entry.kind)).foregroundStyle(.secondary).frame(width: 28)
+                                VStack(alignment: .leading) {
+                                    Text(entry.name)
+                                    Text("\(Self.verb(entry.kind)) · \(entry.at.formatted(.relative(presentation: .named)))")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
                     }
                 }
             }
             .overlay {
-                if self.entries.isEmpty {
-                    ContentUnavailableView("No Activity Yet", systemImage: "clock", description: Text("Files you open, add and share show up here."))
+                if self.entries.isEmpty, self.server.notifications.isEmpty {
+                    ContentUnavailableView("No Activity Yet", systemImage: "clock",
+                                           description: Text("Files you open, add and share show up here, and so do files others add to folders you share."))
                 }
             }
             .navigationTitle("Activity")
-            .task { self.entries = ActivityLog.entries() }
-            .refreshable { self.entries = ActivityLog.entries() }
+            .task { await self.reload() }
+            .refreshable { await self.reload() }
+            // Seen once the tab has been open a moment.
+            .task {
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled else { return }
+                await self.server.markAllRead(self.model.client)
+            }
         }
+    }
+
+    private func reload() async {
+        self.entries = ActivityLog.entries()
+        if self.model.account?.supports(.notifications) == true { await self.server.load(self.model.client) }
     }
 
     static func symbol(_ kind: ActivityLog.Kind) -> String {

@@ -26,7 +26,13 @@ struct FilesTab: View {
 @MainActor
 @Observable
 final class FolderModel {
+    /// What the list shows: a folder's contents, or one of the server's lists.
+    enum Source {
+        case folder, starred, recent
+    }
+
     let folderID: UUID
+    let source: Source
     var items: [ItemDTO] = []
     var results: [ItemDTO]?
     var isLoading = false
@@ -35,8 +41,9 @@ final class FolderModel {
     var needsSignIn = false
     var uploads: [String: Double] = [:]
 
-    init(folderID: UUID) {
+    init(folderID: UUID, source: Source = .folder) {
         self.folderID = folderID
+        self.source = source
     }
 
     func load(_ client: AtticClient?) async {
@@ -44,6 +51,18 @@ final class FolderModel {
         self.isLoading = true
         defer { self.isLoading = false }
         do {
+            switch self.source {
+            case .starred:
+                self.items = try await client.starred()
+                self.error = nil
+                return
+            case .recent:
+                self.items = try await client.recent()
+                self.error = nil
+                return
+            case .folder:
+                break
+            }
             var all: [ItemDTO] = []
             var cursor: String?
             repeat {
@@ -131,13 +150,21 @@ struct FolderView: View {
     @State private var recents: [ActivityLog.Entry] = []
     @State private var showingDeleted = false
     @State private var rewinding = false
+    @State private var requestingFiles = false
+    @State private var commenting: ItemDTO?
 
-    init(folderID: UUID, title: String, showsRecents: Bool = false, isSearch: Bool = false) {
+    init(folderID: UUID, title: String, showsRecents: Bool = false, isSearch: Bool = false, source: FolderModel.Source = .folder) {
         self.folderID = folderID
         self.title = title
         self.showsRecents = showsRecents
         self.isSearch = isSearch
-        self._folder = State(initialValue: FolderModel(folderID: folderID))
+        self._folder = State(initialValue: FolderModel(folderID: folderID, source: source))
+    }
+
+    private var isFolder: Bool { self.folder.source == .folder }
+
+    private func supports(_ feature: ServerFeature) -> Bool {
+        self.model.account?.supports(feature) == true
     }
 
     var body: some View {
@@ -181,7 +208,22 @@ struct FolderView: View {
 
     private var folderList: some View {
         List {
-            if self.showsRecents, !self.recents.isEmpty { RecentsSection(entries: self.recents) }
+            if self.showsRecents, self.supports(.stars) {
+                Section {
+                    NavigationLink {
+                        FolderView(folderID: self.folderID, title: String(localized: "Starred"), source: .starred)
+                    } label: {
+                        Label("Starred", systemImage: "star")
+                    }
+                    NavigationLink {
+                        FolderView(folderID: self.folderID, title: String(localized: "Recent"), source: .recent)
+                    } label: {
+                        Label("Recent", systemImage: "clock")
+                    }
+                }
+            }
+            // The server's Recent replaces this iPhone's own list where it's offered.
+            if self.showsRecents, !self.supports(.stars), !self.recents.isEmpty { RecentsSection(entries: self.recents) }
             if !self.folder.uploads.isEmpty {
                 Section("Uploading") {
                     ForEach(self.folder.uploads.sorted { $0.key < $1.key }, id: \.key) { name, fraction in
@@ -199,7 +241,16 @@ struct FolderView: View {
         }
         .overlay {
             if self.folder.items.isEmpty, !self.folder.isLoading, self.folder.uploads.isEmpty {
-                ContentUnavailableView("Empty Folder", systemImage: "folder", description: Text("Add files with the + button."))
+                switch self.folder.source {
+                case .folder:
+                    ContentUnavailableView("Empty Folder", systemImage: "folder", description: Text("Add files with the + button."))
+                case .starred:
+                    ContentUnavailableView("Nothing Starred", systemImage: "star",
+                                           description: Text("Touch and hold a file or folder and choose Star to keep it here, on all your devices."))
+                case .recent:
+                    ContentUnavailableView("Nothing Recent", systemImage: "clock",
+                                           description: Text("Files you and others change show up here."))
+                }
             }
         }
         .navigationTitle(self.title)
@@ -208,7 +259,27 @@ struct FolderView: View {
             if self.showsRecents { self.recents = ActivityLog.entries().filter(\.kind.isFile) }
             await self.folder.load(self.model.client)
         }
-        .toolbar {
+        .toolbar { if self.isFolder { self.folderToolbar } }
+        .sheet(isPresented: self.$showingDeleted) {
+            DeletedItemsView(folderID: self.folderID, folderName: self.title) {
+                Task { await self.folder.load(self.model.client) }
+            }
+        }
+        .sheet(isPresented: self.$rewinding) {
+            RewindView(folderID: self.folderID, folderName: self.title) {
+                Task { await self.folder.load(self.model.client) }
+            }
+        }
+        .sheet(isPresented: self.$requestingFiles) {
+            RequestFilesView(folderID: self.folderID, folderName: self.title)
+        }
+        .fileImporter(isPresented: self.$importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            if case let .success(urls) = result { Task { await self.folder.upload(urls, self.model.client) } }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var folderToolbar: some ToolbarContent {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button("Upload Files…", systemImage: "square.and.arrow.up") { self.importing = true }
@@ -230,20 +301,12 @@ struct FolderView: View {
                     Button("Rewind Folder…", systemImage: "clock.arrow.circlepath") { self.rewinding = true }
                 }
             }
-        }
-        .sheet(isPresented: self.$showingDeleted) {
-            DeletedItemsView(folderID: self.folderID, folderName: self.title) {
-                Task { await self.folder.load(self.model.client) }
+            // Not for the top folder, which can't have links.
+            if self.supports(.fileRequests), !self.showsRecents {
+                ToolbarItem(placement: .secondaryAction) {
+                    Button("Request Files…", systemImage: "tray.and.arrow.down") { self.requestingFiles = true }
+                }
             }
-        }
-        .sheet(isPresented: self.$rewinding) {
-            RewindView(folderID: self.folderID, folderName: self.title) {
-                Task { await self.folder.load(self.model.client) }
-            }
-        }
-        .fileImporter(isPresented: self.$importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
-            if case let .success(urls) = result { Task { await self.folder.upload(urls, self.model.client) } }
-        }
     }
 
     /// Quick Look, Share, Rename and errors: the same for a folder and for search results.
@@ -252,6 +315,9 @@ struct FolderView: View {
             .quickLookPreview(self.$preview)
         .sheet(item: self.$sharing) { item in
             ShareLinkSheet(item: item)
+        }
+        .sheet(item: self.$commenting) { item in
+            CommentsView(item: item)
         }
         // Leaving the name field (tapping elsewhere, scrolling the keyboard away) keeps the name.
         .onChange(of: self.nameFocused) { _, focused in
@@ -310,6 +376,15 @@ struct FolderView: View {
 
     @ViewBuilder
     private func menu(_ item: ItemDTO) -> some View {
+        if self.supports(.stars) {
+            let starred = item.isStarred == true
+            Button(starred ? "Unstar" : "Star", systemImage: starred ? "star.slash" : "star") {
+                Task { await self.setStarred(item, !starred) }
+            }
+        }
+        if self.supports(.comments) {
+            Button("Comments", systemImage: "bubble.left") { self.commenting = item }
+        }
         if item.capabilities.canShare {
             Button("Copy Link", systemImage: "link") {
                 Task {
@@ -411,6 +486,24 @@ struct FolderView: View {
         }
     }
 
+    private func setStarred(_ item: ItemDTO, _ starred: Bool) async {
+        do {
+            guard let updated = try await self.model.client?.setStarred(item.id, starred) else { return }
+            withAnimation(.snappy) {
+                if self.folder.source == .starred, !starred {
+                    self.folder.items.removeAll { $0.id == item.id }
+                } else if let index = self.folder.items.firstIndex(where: { $0.id == item.id }) {
+                    self.folder.items[index].isStarred = updated.isStarred
+                }
+                if let index = self.folder.results?.firstIndex(where: { $0.id == item.id }) {
+                    self.folder.results?[index].isStarred = updated.isStarred
+                }
+            }
+        } catch {
+            self.folder.error = error.localizedDescription
+        }
+    }
+
     private func delete(_ item: ItemDTO) {
         Task {
             do {
@@ -455,7 +548,15 @@ struct ItemRow: View {
                         .autocorrectionDisabled()
                         .onSubmit(self.onCommit)
                 } else {
-                    Text(self.item.name).lineLimit(1).truncationMode(.middle)
+                    HStack(spacing: 4) {
+                        Text(self.item.name).lineLimit(1).truncationMode(.middle)
+                        if self.item.isStarred == true {
+                            Image(systemName: "star.fill")
+                                .font(.caption2)
+                                .foregroundStyle(.yellow)
+                                .accessibilityLabel(Text("Starred"))
+                        }
+                    }
                 }
                 Text(self.detail).font(.caption).foregroundStyle(.secondary)
                 if let snippet = self.item.snippet {

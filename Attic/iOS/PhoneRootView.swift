@@ -62,13 +62,17 @@ struct PhoneRootView: View {
 }
 
 struct PhoneTabsView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
     @State private var tab = PhoneTab.files
+    @State private var activity = ServerActivity()
 
     var body: some View {
         TabView(selection: self.$tab) {
             Tab("Files", systemImage: "folder", value: .files) { FilesTab() }
             Tab("Shared", systemImage: "person.2", value: .shared) { SharedTab() }
             Tab("Activity", systemImage: "clock", value: .activity) { ActivityTab() }
+                .badge(self.activity.unreadCount)
             Tab("Account", systemImage: "person.crop.circle", value: .account) { AccountTab() }
             // The search role: iOS draws it as its own glass button at the end of the
             // tab bar, apart from the others, and it slides open into the field.
@@ -77,6 +81,12 @@ struct PhoneTabsView: View {
         // Choosing Search opens the field, rather than an empty page under a field
         // that still has to be tapped.
         .tabViewSearchActivation(.searchTabSelection)
+        .environment(self.activity)
+        // Checks for news each time Attic comes to the front.
+        .task(id: self.scenePhase) {
+            guard self.scenePhase == .active, self.model.account?.supports(.notifications) == true else { return }
+            await self.activity.load(self.model.client)
+        }
     }
 }
 

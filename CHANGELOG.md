@@ -25,6 +25,15 @@ iPad it's a file browser with Files app support, sharing, activity and account t
 - Search shows the passage that matched when a file is found by the words inside it.
 - On iPhone, a folder's ⋯ menu has Deleted Items, to restore what was deleted from it,
   and Rewind Folder…, to put it back as it was at an earlier time after seeing what changes.
+- On iPhone, Activity has a For You list of what others did in your shared folders, who
+  mentioned you, new comments and files sent to your requests, with a badge for unread
+  ones.
+- Star files and folders from their menu on iPhone and find them under Starred at the top
+  of Files, next to Recent, which lists the files changed most recently on the server.
+- Comments on files from their menu on iPhone. Type @ and a username to let someone know.
+- Request Files… in a folder's ⋯ menu on iPhone makes a link anyone can use to send files
+  into it, without seeing what's already there.
+- Shared shows how often a link was opened, when last, and how many downloads it has left.
 
 - Sign In with a Passkey, through the server's page in a browser sheet, with no two-factor
   code. Account links to the web page that adds and removes passkeys. Needs a server with
