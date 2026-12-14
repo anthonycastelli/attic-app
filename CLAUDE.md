@@ -11,3 +11,18 @@
   Every push to `main` tests and builds for macOS and iOS; a release doesn't rebuild but
   checks its commit's push run passed, and only then makes the annotated `vX.Y.Z` tag and
   GitHub release from the changelog. Never push a `v` tag by hand.
+
+## Localization
+
+- String Catalogs, keyed by the English text (no dotted IDs). English only for now.
+- Each target has its own: `Attic/Resources/Localizable.xcstrings` and `InfoPlist.xcstrings`,
+  `AtticFileProviderUI/Localizable.xcstrings`, and an `InfoPlist.xcstrings` in each extension.
+  `AtticKit` and `AtticUI` have `Resources/Localizable.xcstrings`.
+- Every word a person sees goes through `LocalizedStringKey`, `LocalizedStringResource` or
+  `String(localized:)`. Code in the Swift package names its own bundle
+  (`String(localized: "…", bundle: .module)`, `Text("…", bundle: .module)`), or the string
+  resolves against the app and never translates. Product names and placeholders like
+  `attic.example.com` are marked "Don't translate".
+- Xcode adds new strings to the catalogs when it builds. From the command line, build, then
+  run `xcrun xcstringstool sync <catalog> --stringsdata <file>…` with the target's
+  `.stringsdata` files from DerivedData.

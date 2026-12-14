@@ -1,0 +1,64 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ of %@ used" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of %2$@ used"
+          }
+        }
+      }
+    },
+    "%@ used" : {
+
+    },
+    "A different Attic server is answering at %@. If your server was reset or reinstalled, sign in again." : {
+
+    },
+    "At home" : {
+
+    },
+    "Away from home" : {
+
+    },
+    "Can't reach your Attic server." : {
+
+    },
+    "Copy Attic Link" : {
+
+    },
+    "Copy Private Link…" : {
+
+    },
+    "File Info…" : {
+
+    },
+    "Keep Downloaded" : {
+
+    },
+    "Offline" : {
+
+    },
+    "Remove Download" : {
+
+    },
+    "Share with…" : {
+
+    },
+    "The server sent an unexpected answer (%lld)." : {
+
+    },
+    "This device is signed out of Attic." : {
+
+    },
+    "Version History…" : {
+
+    },
+    "View on Attic" : {
+
+    }
+  },
+  "version" : "1.0"
+}

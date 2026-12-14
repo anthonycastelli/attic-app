@@ -35,10 +35,10 @@ extension AtticClientError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case let .api(_, reason, _, _): reason
-        case .notSignedIn: String(localized: "This device is signed out of Attic.")
-        case .offline: String(localized: "Can't reach your Attic server.")
-        case let .differentServer(host): String(localized: "A different Attic server is answering at \(host). If your server was reset or reinstalled, sign in again.")
-        case let .invalidResponse(status): String(localized: "The server sent an unexpected answer (\(status)).")
+        case .notSignedIn: String(localized: "This device is signed out of Attic.", bundle: .module)
+        case .offline: String(localized: "Can't reach your Attic server.", bundle: .module)
+        case let .differentServer(host): String(localized: "A different Attic server is answering at \(host). If your server was reset or reinstalled, sign in again.", bundle: .module)
+        case let .invalidResponse(status): String(localized: "The server sent an unexpected answer (\(status)).", bundle: .module)
         }
     }
 }

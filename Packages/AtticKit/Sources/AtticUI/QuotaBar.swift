@@ -19,11 +19,11 @@ public struct QuotaBar: View {
         }
     }
 
-    var warning: LocalizedStringKey? {
+    var warning: LocalizedStringResource? {
         switch self.user.storageLevel {
         case .normal: nil
-        case .warning, .critical: "Almost full"
-        case .full: "Full"
+        case .warning, .critical: LocalizedStringResource("Almost full", bundle: .atURL(Bundle.module.bundleURL))
+        case .full: LocalizedStringResource("Full", bundle: .atURL(Bundle.module.bundleURL))
         }
     }
 
@@ -33,7 +33,7 @@ public struct QuotaBar: View {
                 ProgressView(value: min(fraction, 1))
                     .tint(self.tint)
                     .animation(.spring(duration: 0.35, bounce: 0), value: fraction)
-                    .accessibilityLabel(Text("Storage used"))
+                    .accessibilityLabel(Text("Storage used", bundle: .module))
                     .accessibilityValue(Text(self.user.usageSummary))
             }
             HStack(spacing: 6) {
@@ -42,7 +42,7 @@ public struct QuotaBar: View {
                 // The color alone fades in an inactive window and says nothing to VoiceOver.
                 if let warning = self.warning {
                     Spacer(minLength: 0)
-                    Label(warning, systemImage: "exclamationmark.triangle.fill")
+                    Label { Text(warning) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
                         .foregroundStyle(self.tint)
                         .fontWeight(.medium)
                 }

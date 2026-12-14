@@ -1,0 +1,79 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@ (@%@)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ (@%2$@)"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
+    "%lld links" : {},
+    "%lld versions" : {},
+    "1 link" : {},
+    "@%@" : {
+      "shouldTranslate" : false
+    },
+    "Access" : {},
+    "Add" : {},
+    "Allow downloads" : {},
+    "Attic" : {
+      "shouldTranslate" : false
+    },
+    "Attic couldn't find this item" : {},
+    "Attic is signed out" : {},
+    "Attic keeps only a hash of the password, so copy it now and send it separately from the link." : {},
+    "Can edit" : {},
+    "Can view" : {},
+    "Cancel" : {},
+    "Copy Link" : {},
+    "Copy Password" : {},
+    "Done" : {},
+    "Everyone on this server already has this folder." : {},
+    "Expires" : {},
+    "File Info" : {},
+    "File Size" : {},
+    "In 30 days" : {},
+    "In 7 days" : {},
+    "In 90 days" : {},
+    "It may not have finished syncing. Try again in a moment." : {},
+    "Link copied" : {},
+    "Links" : {},
+    "Modified" : {},
+    "New" : {},
+    "No one else has an account on this server yet. An admin can invite people in Admin › People." : {},
+    "None" : {},
+    "OK" : {},
+    "Only people signed in to Attic" : {},
+    "Only this one" : {},
+    "Open Attic to sign in again." : {},
+    "Owner" : {},
+    "Password" : {},
+    "Password Copied" : {},
+    "People you add see the folder at the top of their Attic. Editors can change files; viewers can only open them." : {},
+    "Person" : {},
+    "Private Link" : {},
+    "Remove" : {},
+    "Restore" : {},
+    "Restoring keeps the current version in this list." : {},
+    "Role" : {},
+    "Share with…" : {},
+    "Shared With" : {},
+    "Something went wrong" : {},
+    "There are no earlier versions of this file." : {},
+    "This folder is inside a shared folder, so it's shared with the same people. Open the shared folder to change who has it." : {},
+    "This link works only on your home network until remote access is set up." : {},
+    "Tomorrow" : {},
+    "Username" : {},
+    "Version History" : {},
+    "Versions" : {},
+    "View on Attic" : {},
+    "expires %@" : {},
+    "opened %lld times" : {}
+  },
+  "version" : "1.0"
+}

@@ -16,9 +16,9 @@ public extension UserDTO {
     var usageSummary: String {
         // The total is the quota, or the server's disk for someone without one.
         if let total = self.storageTotalBytes {
-            String(localized: "\(self.usedBytes.formattedFileSize) of \(total.formattedFileSize) used")
+            String(localized: "\(self.usedBytes.formattedFileSize) of \(total.formattedFileSize) used", bundle: .module)
         } else {
-            String(localized: "\(self.usedBytes.formattedFileSize) used")
+            String(localized: "\(self.usedBytes.formattedFileSize) used", bundle: .module)
         }
     }
 }
@@ -27,9 +27,9 @@ public extension Route {
     /// "At home", "Away from home", "Offline", as the menu bar and Settings say it.
     var label: String {
         switch self {
-        case .home: String(localized: "At home")
-        case .away: String(localized: "Away from home")
-        case .offline: String(localized: "Offline")
+        case .home: String(localized: "At home", bundle: .module)
+        case .away: String(localized: "Away from home", bundle: .module)
+        case .offline: String(localized: "Offline", bundle: .module)
         }
     }
 }

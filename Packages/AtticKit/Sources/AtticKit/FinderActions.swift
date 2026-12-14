@@ -32,14 +32,14 @@ public enum FinderAction: String, CaseIterable, Sendable, Identifiable {
 
     public var title: String {
         switch self {
-        case .copyLink: String(localized: "Copy Attic Link")
-        case .privateLink: String(localized: "Copy Private Link…")
-        case .shareWith: String(localized: "Share with…")
-        case .viewOnAttic: String(localized: "View on Attic")
-        case .fileInfo: String(localized: "File Info…")
-        case .versionHistory: String(localized: "Version History…")
-        case .keepDownloaded: String(localized: "Keep Downloaded")
-        case .removeDownload: String(localized: "Remove Download")
+        case .copyLink: String(localized: "Copy Attic Link", bundle: .module)
+        case .privateLink: String(localized: "Copy Private Link…", bundle: .module)
+        case .shareWith: String(localized: "Share with…", bundle: .module)
+        case .viewOnAttic: String(localized: "View on Attic", bundle: .module)
+        case .fileInfo: String(localized: "File Info…", bundle: .module)
+        case .versionHistory: String(localized: "Version History…", bundle: .module)
+        case .keepDownloaded: String(localized: "Keep Downloaded", bundle: .module)
+        case .removeDownload: String(localized: "Remove Download", bundle: .module)
         }
     }
 

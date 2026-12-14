@@ -17,7 +17,7 @@ final class ActionViewController: FPUIActionExtensionViewController {
 
     override func prepare(forAction actionIdentifier: String, itemIdentifiers: [NSFileProviderItemIdentifier]) {
         guard let client = AtticClient.restore(), let account = client.store.load(), let root = account.rootItemID else {
-            self.show(ActionMessage(title: "Attic is signed out", message: "Open Attic to sign in again.") { [weak self] in self?.finish() })
+            self.show(ActionMessage(title: "Attic is signed out", message: String(localized: "Open Attic to sign in again.")) { [weak self] in self?.finish() })
             return
         }
         self.client = client
@@ -40,7 +40,7 @@ final class ActionViewController: FPUIActionExtensionViewController {
             guard !ids.isEmpty, ids.count == itemIdentifiers.count else {
                 self.show(ActionMessage(
                     title: "Attic couldn't find this item",
-                    message: "It may not have finished syncing. Try again in a moment.",
+                    message: String(localized: "It may not have finished syncing. Try again in a moment."),
                     onDone: done,
                 ))
                 return
@@ -69,7 +69,7 @@ final class ActionViewController: FPUIActionExtensionViewController {
                     if links.contains(where: \.isHomeOnly) {
                         self.show(ActionMessage(
                             title: "Link copied",
-                            message: "This link works only on your home network until remote access is set up.",
+                            message: String(localized: "This link works only on your home network until remote access is set up."),
                             onDone: done,
                         ))
                     } else {

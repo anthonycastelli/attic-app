@@ -42,6 +42,9 @@ let package = Package(
         .target(
             name: "AtticKit",
             dependencies: [.product(name: "AtticAPI", package: "AtticAPI")],
+            // Its own strings: package code names `bundle: .module`, or they'd resolve
+            // against the app and never translate.
+            resources: [.process("Resources")],
             swiftSettings: modelSettings,
         ),
         .target(
@@ -50,6 +53,7 @@ let package = Package(
                 "AtticKit",
                 .product(name: "HouseKit", package: "housekit"),
             ],
+            resources: [.process("Resources")],
             swiftSettings: viewSettings,
         ),
         .target(
