@@ -1,16 +1,20 @@
 name: Build and Release the App
-run-name: ${{ inputs.version != '' && format('Release {0}', inputs.version) || 'Build only' }}
+run-name: ${{ inputs.version != '' && format('Release {0}', inputs.version) || github.event_name == 'push' && format('Build {0}', github.event.head_commit.message) || 'Build only' }}
 
-# Run by hand from the Actions tab (or `gh workflow run release.yml -f version=0.1.0`):
-# nothing runs on push. It tests AtticKit and builds the app for macOS and the iOS Simulator
-# without signing, and only if all of that passes tags the commit vX.Y.Z with that version's
-# CHANGELOG.md section and publishes a GitHub release with the same notes. Leave the version
-# empty to build only. Nothing is signed or uploaded to App Store Connect.
+# Tests and builds run once per commit, on push: every push to main tests AtticKit and
+# builds the app for macOS and the iOS Simulator without signing. A release is run by hand
+# from the Actions tab (or `gh workflow run release.yml -f version=0.1.0`) and doesn't build
+# again: it checks the version, checks that the push run for the same commit passed (waiting
+# for it if it's still going), then tags the commit vX.Y.Z with that version's CHANGELOG.md
+# section and publishes a GitHub release with the same notes. Running it by hand with no
+# version just tests and builds. Nothing is signed or uploaded to App Store Connect.
 #
 # AtticAPI (a folder beside this repo) and HouseKit (a package) are private, and this
 # workflow's own token can't read other repos. ATTIC_CI_TOKEN, a fine-grained token with
 # read-only Contents access to attic-api and housekit, can.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       version:
@@ -21,6 +25,8 @@ on:
 jobs:
   build:
     name: Test and build
+    # On push, and by hand with no version. A release relies on its commit's push run.
+    if: github.event_name == 'push' || inputs.version == ''
     runs-on: macos-26
     steps:
       - name: Get the app code
@@ -33,31 +39,6 @@ jobs:
           repository: ${{ github.repository_owner }}/attic-api
           path: AtticAPI
           token: ${{ secrets.ATTIC_CI_TOKEN }}
-      # Before the build, so a bad version fails in a minute.
-      - name: Check the version and changelog
-        if: inputs.version != ''
-        working-directory: Apple
-        env:
-          VERSION: ${{ inputs.version }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "::error::Give a version like 0.1.0 (got '$VERSION')."
-            exit 1
-          fi
-          if gh api "repos/${{ github.repository }}/git/ref/tags/v$VERSION" >/dev/null 2>&1; then
-            echo "::error::$VERSION is already released (tag v$VERSION). Use a new version."
-            exit 1
-          fi
-          marketing=$(sed -n 's/^MARKETING_VERSION *= *//p' Config/Attic.xcconfig | tr -d ' ')
-          if [ "$marketing" != "$VERSION" ]; then
-            echo "::error::Config/Attic.xcconfig has MARKETING_VERSION = $marketing, not $VERSION."
-            exit 1
-          fi
-          if ! grep -Eq "^## \[$VERSION\]" CHANGELOG.md; then
-            echo "::error::CHANGELOG.md has no '## [$VERSION]' section. Rename Unreleased to it, push, and run again."
-            exit 1
-          fi
       # HouseKit is fetched over https by Swift Package Manager; hand it the token.
       - name: Let package resolution read HouseKit
         env:
@@ -84,9 +65,76 @@ jobs:
           xcodebuild -project Attic.xcodeproj -scheme Attic -destination 'generic/platform=iOS Simulator' \
             -scmProvider system CODE_SIGNING_ALLOWED=NO build
 
+  # A release doesn't rebuild: the push of this same commit already tested and built it.
+  verify:
+    name: Check the version and the commit's build
+    if: github.event_name == 'workflow_dispatch' && inputs.version != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Get the changelog and build settings
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            CHANGELOG.md
+            Config/Attic.xcconfig
+          sparse-checkout-cone-mode: false
+      - name: Check the version and changelog
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Give a version like 0.1.0 (got '$VERSION')."
+            exit 1
+          fi
+          if gh api "repos/${{ github.repository }}/git/ref/tags/v$VERSION" >/dev/null 2>&1; then
+            echo "::error::$VERSION is already released (tag v$VERSION). Use a new version."
+            exit 1
+          fi
+          marketing=$(sed -n 's/^MARKETING_VERSION *= *//p' Config/Attic.xcconfig | tr -d ' ')
+          if [ "$marketing" != "$VERSION" ]; then
+            echo "::error::Config/Attic.xcconfig has MARKETING_VERSION = $marketing, not $VERSION."
+            exit 1
+          fi
+          if ! grep -Eq "^## \[$VERSION\]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no '## [$VERSION]' section. Rename Unreleased to it, push, and run again."
+            exit 1
+          fi
+      # Waits up to 45 minutes for a push run that's still going, so pushing "Release
+      # X.Y.Z" and starting the release right after works.
+      - name: Check this commit passed its push run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          url="repos/${{ github.repository }}/actions/workflows/release.yml/runs?event=push&head_sha=$SHA&per_page=1"
+          for attempt in $(seq 90); do
+            run=$(gh api "$url" --jq '.workflow_runs[0] // empty | "\(.status) \(.conclusion) \(.html_url)"')
+            if [ -z "$run" ]; then
+              echo "::error::${SHA:0:7} has no run from a push. Push it to main (or push any new commit) and release once that run passes."
+              exit 1
+            fi
+            read -r status conclusion link <<<"$run"
+            if [ "$status" = "completed" ]; then
+              if [ "$conclusion" = "success" ]; then
+                echo "${SHA:0:7} passed: $link"
+                exit 0
+              fi
+              echo "::error::${SHA:0:7}'s push run didn't pass ($conclusion): $link. Fix it, push, and release the new commit."
+              exit 1
+            fi
+            echo "The push run for ${SHA:0:7} is $status, waiting: $link"
+            sleep 30
+          done
+          echo "::error::${SHA:0:7}'s push run was still going after 45 minutes."
+          exit 1
+
   release:
     name: Tag and release ${{ inputs.version }}
-    needs: build
+    needs: verify
     if: inputs.version != ''
     runs-on: ubuntu-latest
     permissions:
