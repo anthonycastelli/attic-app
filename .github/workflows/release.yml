@@ -1,70 +1,27 @@
-name: Test and Release the App
-run-name: ${{ inputs.version != '' && format('Release {0}', inputs.version) || github.event_name == 'push' && format('Test {0}', github.event.head_commit.message) || 'Test only' }}
+name: Release the App
+run-name: Release ${{ inputs.version }}
 
-# Tests run once per commit, on push: every push to main runs AtticKit's unit tests. The app
-# itself isn't built in CI; build it in Xcode. A release is run by hand from the Actions tab
-# (or `gh workflow run release.yml -f version=0.1.0`) and doesn't test again: it checks the
-# version, checks that the push run for the same commit passed (waiting for it if it's still
-# going), then tags the commit vX.Y.Z with that version's CHANGELOG.md section and publishes
-# a GitHub release with the same notes. Running it by hand with no version just tests.
-# Nothing is signed or uploaded to App Store Connect.
+# Run by hand from the Actions tab (or `gh workflow run release.yml -f version=0.1.0`). It
+# checks the version, then tags the commit vX.Y.Z with that version's CHANGELOG.md section
+# and publishes a GitHub release with the same notes. Nothing is built, signed or uploaded
+# to App Store Connect.
 #
-# AtticAPI (a folder beside this repo) and HouseKit (a package) are private, and this
-# workflow's own token can't read other repos. ATTIC_CI_TOKEN, a fine-grained token with
-# read-only Contents access to attic-api and housekit, can.
+# CI runs no tests for now: AtticKit's tests need the private attic-api and housekit repos,
+# which this workflow can't read without a token. The release skill runs them on a Mac
+# before releasing.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to release, like 0.1.0. Must match MARKETING_VERSION. Leave empty to test only."
-        required: false
-        default: ""
+        description: "Version to release, like 0.1.0. Must match MARKETING_VERSION."
+        required: true
 
 jobs:
-  test:
-    name: Unit tests
-    # On push, and by hand with no version. A release relies on its commit's push run.
-    if: github.event_name == 'push' || inputs.version == ''
-    runs-on: macos-26
-    steps:
-      - name: Check for ATTIC_CI_TOKEN
-        env:
-          TOKEN: ${{ secrets.ATTIC_CI_TOKEN }}
-        run: |
-          if [ -z "$TOKEN" ]; then
-            echo "::error::The ATTIC_CI_TOKEN secret is missing. Add a fine-grained token with read-only Contents access to attic-api and housekit under Settings › Secrets and variables › Actions."
-            exit 1
-          fi
-      - name: Get the app code
-        uses: actions/checkout@v5
-        with:
-          path: Apple
-      - name: Get the shared API code (attic-api)
-        uses: actions/checkout@v5
-        with:
-          repository: ${{ github.repository_owner }}/attic-api
-          path: AtticAPI
-          token: ${{ secrets.ATTIC_CI_TOKEN }}
-      # HouseKit is fetched over https by Swift Package Manager; hand it the token.
-      - name: Let package resolution read HouseKit
-        env:
-          TOKEN: ${{ secrets.ATTIC_CI_TOKEN }}
-        run: |
-          git config --global url."https://x-access-token:${TOKEN}@github.com/${{ github.repository_owner }}/housekit".insteadOf \
-            "https://github.com/${{ github.repository_owner }}/housekit"
-      - name: Test AtticKit
-        run: swift test --package-path Apple/Packages/AtticKit
-
-  # A release doesn't test again: the push of this same commit already did.
   verify:
-    name: Check the version and the commit's tests
-    if: github.event_name == 'workflow_dispatch' && inputs.version != ''
+    name: Check the version
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      actions: read
     steps:
       - name: Get the changelog and build settings
         uses: actions/checkout@v5
@@ -95,39 +52,10 @@ jobs:
             echo "::error::CHANGELOG.md has no '## [$VERSION]' section. Rename Unreleased to it, push, and run again."
             exit 1
           fi
-      # Waits up to 45 minutes for a push run that's still going, so pushing "Release
-      # X.Y.Z" and starting the release right after works.
-      - name: Check this commit passed its push run
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.sha }}
-        run: |
-          url="repos/${{ github.repository }}/actions/workflows/release.yml/runs?event=push&head_sha=$SHA&per_page=1"
-          for attempt in $(seq 90); do
-            run=$(gh api "$url" --jq '.workflow_runs[0] // empty | "\(.status) \(.conclusion) \(.html_url)"')
-            if [ -z "$run" ]; then
-              echo "::error::${SHA:0:7} has no run from a push. Push it to main (or push any new commit) and release once that run passes."
-              exit 1
-            fi
-            read -r status conclusion link <<<"$run"
-            if [ "$status" = "completed" ]; then
-              if [ "$conclusion" = "success" ]; then
-                echo "${SHA:0:7} passed: $link"
-                exit 0
-              fi
-              echo "::error::${SHA:0:7}'s push run didn't pass ($conclusion): $link. Fix it, push, and release the new commit."
-              exit 1
-            fi
-            echo "The push run for ${SHA:0:7} is $status, waiting: $link"
-            sleep 30
-          done
-          echo "::error::${SHA:0:7}'s push run was still going after 45 minutes."
-          exit 1
 
   release:
     name: Tag and release ${{ inputs.version }}
     needs: verify
-    if: inputs.version != ''
     runs-on: ubuntu-latest
     permissions:
       contents: write

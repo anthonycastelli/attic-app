@@ -1,21 +1,19 @@
 ---
 name: release
-description: Release a new version of the Attic app for Mac and iOS. Brings CHANGELOG.md up to date, renames Unreleased to the new version, sets MARKETING_VERSION and bumps the build number, commits and pushes "Release X.Y.Z", starts the Test and Release workflow on GitHub, and follows it until GitHub has made the annotated vX.Y.Z tag and release with the changelog's notes. Use when asked to release, ship, cut or tag a version of the app, make a new build or bump the version.
+description: Release a new version of the Attic app for Mac and iOS. Brings CHANGELOG.md up to date, renames Unreleased to the new version, sets MARKETING_VERSION and bumps the build number, runs AtticKit's tests locally, commits and pushes "Release X.Y.Z", starts the Release workflow on GitHub, and follows it until GitHub has made the annotated vX.Y.Z tag and release with the changelog's notes. Use when asked to release, ship, cut or tag a version of the app, make a new build or bump the version.
 ---
 
 # Release the Attic app
 
-GitHub tags the release, not you. Every push to `main` runs
-`.github/workflows/release.yml`, which runs AtticKit's unit tests; CI doesn't build the
-app. Releasing doesn't test again: the same workflow checks the
-version, checks that the release commit's push run passed (waiting for it if it's still
-running), and only then creates the annotated `vX.Y.Z` tag (its message is the version's CHANGELOG.md section) and the GitHub
-release. Never push a `v` tag by hand: a failed run must leave no tag, so the same version
-can run again. The workflow doesn't sign or upload to App Store Connect; that stays separate.
+GitHub tags the release, not you. `.github/workflows/release.yml`, run by hand, checks the
+version and only then creates the annotated `vX.Y.Z` tag (its message is the version's
+CHANGELOG.md section) and the GitHub release. Never push a `v` tag by hand: a failed run
+must leave no tag, so the same version can run again. The workflow doesn't build, sign or
+upload to App Store Connect.
 
-The tests need the `ATTIC_CI_TOKEN` secret (read access to attic-api and housekit). If
-`gh secret list -R anthonycastelli/attic-app` doesn't show it, stop and tell the user how to
-add it (README › Releasing); don't create tokens yourself.
+CI runs no tests for now: AtticKit's tests need the private attic-api and housekit repos,
+and the user doesn't want a token in attic-app for them. So you run the tests here before
+releasing (step 1).
 
 Stage only the files named here, never `git add -A`.
 
@@ -28,20 +26,17 @@ git describe --tags --abbrev=0 2>/dev/null || echo "no release yet"
 ```
 
 Be on `main`, level with `origin/main` (pull with `--rebase` if behind). Everything in this
-release must already be committed and pushed: the workflow tests what is on GitHub, with
+release must already be committed and pushed: the workflow tags what is on GitHub, with
 AtticAPI and HouseKit from their `main` branches. If the app relies on AtticAPI changes, make
 sure those are pushed too (and suggest releasing AtticAPI).
 
-Then make sure `origin/main`'s push run passed before writing a release on top of it. Every
-push to main runs the workflow (AtticKit's unit tests):
+Then run AtticKit's tests on this Mac, with `../AtticAPI` at its pushed `main`:
 
 ```bash
-gh run list -R anthonycastelli/attic-app -w release.yml -e push -c "$(git rev-parse origin/main)" \
-  --json databaseId,status,conclusion,url
+swift test --package-path Packages/AtticKit
 ```
 
-`success`: go on. Still running: wait for it. `failure`: don't release; fix it in a normal
-commit, push, and wait for that push's run to pass.
+All pass: go on. A failure: don't release; fix it in a normal commit and push.
 
 ## 2. Bring the changelog up to date
 
@@ -95,7 +90,7 @@ sleep 5
 gh run list -R anthonycastelli/attic-app -w release.yml -L 1 --json databaseId,headSha,status,url
 ```
 
-Start it right after the push: it waits for the release commit's own push run. Check the
+Check the
 run's `headSha` is the release commit (`git rev-parse HEAD`), give the user its URL, and
 follow it in the background:
 
@@ -115,9 +110,7 @@ gh release view vX.Y.Z -R anthonycastelli/attic-app --json url,name
 
 Report the release URL. If the run fails, nothing is tagged: read
 `gh run view <run-id> --log-failed`, explain it, fix it in a normal commit, push, and run the
-workflow again with the same version. A failure in "Check for ATTIC_CI_TOKEN", "Get the shared API code" or
-package resolution usually means `ATTIC_CI_TOKEN` is missing or expired. After a fix, the rerun
-releases the new commit once that commit's push run passes.
+workflow again with the same version.
 
 Don't push a change to `.github/workflows/` while a release runs: GitHub won't let the
 workflow's token tag a commit whose workflow files differ from `main`'s ("Resource not

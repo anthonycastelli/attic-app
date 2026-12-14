@@ -86,14 +86,13 @@ release, ask Claude to release (the `release` skill), or by hand: rename Unrelea
 gh workflow run release.yml -R anthonycastelli/attic-app -f version=X.Y.Z
 ```
 
-Every push to `main` runs the same workflow, which runs AtticKit's unit tests. CI doesn't
-build the app; build it in Xcode. A release doesn't test again: it checks that its commit's
-push run passed, and only then does it tag the commit `vX.Y.Z` with the changelog's notes and publish a GitHub
-release. It needs one secret, because AtticAPI and HouseKit are private:
+The workflow checks the version, tags the commit `vX.Y.Z` with the changelog's notes and
+publishes a GitHub release. It doesn't build or test: AtticKit's tests need the private
+AtticAPI and HouseKit, so run them on your Mac before releasing:
 
-1. On GitHub, Settings › Developer settings › Fine-grained tokens › Generate new token, with
-   access to `attic-api` and `housekit` only and Repository permissions › Contents: Read-only.
-2. In attic-app › Settings › Secrets and variables › Actions, save it as `ATTIC_CI_TOKEN`.
+```bash
+swift test --package-path Packages/AtticKit
+```
 
 ## Layout
 
