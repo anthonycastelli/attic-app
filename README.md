@@ -10,8 +10,10 @@ takes about 15 minutes. Then come back here for the app, or see [Apps](https://g
 <a href="https://github.com/sponsors/anthonycastelli"><img src="https://img.shields.io/badge/Sponsor-%E2%9D%A4-ea4aaa?style=flat-square&logo=githubsponsors&logoColor=white" alt="Sponsor Attic on GitHub"></a>
 
 <p align="center">
-  <img src="docs/screenshots/iphone-files.png" alt="The Files tab on iPhone" width="32%">
-  <img src="docs/screenshots/iphone-folder-dark.png" alt="A folder on iPhone, in dark mode" width="32%">
+  <img src="docs/screenshots/iphone-files.png" alt="The Files tab on iPhone" width="24%">
+  <img src="docs/screenshots/iphone-folder-dark.png" alt="A folder on iPhone, in dark mode" width="24%">
+  <img src="docs/screenshots/iphone-photo-dark.png" alt="A photo opened from Attic on iPhone" width="24%">
+  <img src="docs/screenshots/iphone-shared.png" alt="Shared folders and links on iPhone" width="24%">
 </p>
 
 ## Repositories
