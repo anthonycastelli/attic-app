@@ -23,13 +23,19 @@ public struct Keychain: Sendable {
     }
 
     public func string(for account: String) -> String? {
+        try? self.read(account)
+    }
+
+    /// The stored value, or nil when there is none. Any other failure, such as a Keychain
+    /// that can't be read right now, throws: it doesn't mean the value is gone.
+    public func read(_ account: String) throws -> String? {
         var query = self.query(account)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: AnyObject?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-              let data = result as? Data
-        else { return nil }
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let data = result as? Data else { throw Failure.status(status) }
         return String(data: data, encoding: .utf8)
     }
 

@@ -84,7 +84,8 @@ public final class AtticClient: Sendable {
 
     /// The client for the saved account, if this device is signed in.
     public static func restore(store: AccountStore = AccountStore()) -> AtticClient? {
-        guard let account = store.load(), store.refreshToken != nil else { return nil }
+        // A Keychain that can't be read right now doesn't mean the token is gone.
+        guard let account = store.load(), store.hasRefreshToken else { return nil }
         return AtticClient(account: account, store: store)
     }
 

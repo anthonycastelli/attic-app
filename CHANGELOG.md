@@ -15,6 +15,10 @@ Releasing renames Unreleased to the version and date and sets `MARKETING_VERSION
 
 ### Fixed
 
+- The app no longer signs you out, and the Attic folder no longer disappears from Finder,
+  after the Mac sleeps or the network drops while it renews your sign-in, or when the
+  Keychain can't be read for a moment. With the next server release, a renewal whose reply
+  was lost is simply tried again.
 - Signing out on the Mac keeps files that hadn't uploaded yet in a folder Finder opens,
   instead of deleting them with the rest of Attic's folder.
 - The Mac app can be exported with Developer ID and notarized: it signs in with Apple in the

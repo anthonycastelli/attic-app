@@ -33,9 +33,18 @@ actor Tokens {
         let store = self.store
         let task = Task<TokenResponse, any Error> {
             try await Self.withProcessLock(store.fileURL.deletingLastPathComponent().appending(path: "refresh.lock")) {
-                // Read under the lock: another process may have just rotated it.
-                guard let token = store.refreshToken else { throw AtticClientError.notSignedIn }
-                let response = try await refresh(token)
+                // Read under the lock: another process may have just rotated it. Only a
+                // token that's really gone means signed out; an unreadable Keychain throws
+                // its own error and the next request tries again.
+                guard let token = try store.readRefreshToken() else { throw AtticClientError.notSignedIn }
+                let response: TokenResponse
+                do {
+                    response = try await refresh(token)
+                } catch AtticClientError.notSignedIn {
+                    // Refused: if someone else saved a newer token meanwhile, use that.
+                    guard let latest = try store.readRefreshToken(), latest != token else { throw AtticClientError.notSignedIn }
+                    response = try await refresh(latest)
+                }
                 try store.setRefreshToken(response.refreshToken)
                 return response
             }

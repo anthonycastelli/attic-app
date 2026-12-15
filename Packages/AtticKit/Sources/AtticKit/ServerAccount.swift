@@ -91,6 +91,17 @@ public struct AccountStore: Sendable {
 
     public var refreshToken: String? { self.keychain.string(for: Self.refreshTokenKey) }
 
+    /// The refresh token, or nil when this device has none. Throws when the Keychain
+    /// can't be read right now, which is no reason to sign out.
+    public func readRefreshToken() throws -> String? {
+        try self.keychain.read(Self.refreshTokenKey)
+    }
+
+    /// Whether a refresh token may be saved: true unless the Keychain says there's none.
+    var hasRefreshToken: Bool {
+        (try? self.readRefreshToken()).map { $0 != nil } ?? true
+    }
+
     public func setRefreshToken(_ token: String) throws {
         try self.keychain.set(token, for: Self.refreshTokenKey)
     }
