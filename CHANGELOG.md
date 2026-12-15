@@ -9,6 +9,8 @@ Releasing renames Unreleased to the version and date and sets `MARKETING_VERSION
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-15
+
 ### Fixed
 
 - A brief server error no longer shows "couldn't connect to the server" in Finder: the app
@@ -126,7 +128,8 @@ iPad it's a file browser with Files app support, sharing, activity and account t
   Finder's preview. It used to fail with "Unable to Remove Download"; the file is now freed as
   soon as it's closed.
 
-[Unreleased]: https://github.com/anthonycastelli/attic-app/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/anthonycastelli/attic-app/compare/v0.2.3...HEAD
+[0.2.3]: https://github.com/anthonycastelli/attic-app/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/anthonycastelli/attic-app/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/anthonycastelli/attic-app/compare/v0.1.0...v0.2.1
 [0.1.0]: https://github.com/anthonycastelli/attic-app/releases/tag/v0.1.0
