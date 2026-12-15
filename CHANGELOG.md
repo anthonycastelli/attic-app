@@ -9,6 +9,8 @@ Releasing renames Unreleased to the version and date and sets `MARKETING_VERSION
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-15
+
 ### Added
 
 - Activity shows files uploading and downloading as they go: an overall bar with how many files and bytes are left, and the largest files in flight, each with its own progress. On the Mac it's in the menu bar; on iPhone and iPad, at the top of the Activity tab.
@@ -132,7 +134,8 @@ iPad it's a file browser with Files app support, sharing, activity and account t
   Finder's preview. It used to fail with "Unable to Remove Download"; the file is now freed as
   soon as it's closed.
 
-[Unreleased]: https://github.com/anthonycastelli/attic-app/compare/v0.2.3...HEAD
+[Unreleased]: https://github.com/anthonycastelli/attic-app/compare/v0.2.4...HEAD
+[0.2.4]: https://github.com/anthonycastelli/attic-app/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/anthonycastelli/attic-app/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/anthonycastelli/attic-app/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/anthonycastelli/attic-app/compare/v0.1.0...v0.2.1
