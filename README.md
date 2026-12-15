@@ -82,7 +82,14 @@ open Attic.xcodeproj
 Signing uses team `2926P5R4E2` and bundle IDs under `com.anthony` (set in
 `Config/Attic.xcconfig` and `project.yml`). The app and both extensions share the app
 group `group.com.anthony.Attic` and a Keychain group, so they need a signed build to talk
-to each other. To build without a certificate:
+to each other.
+
+On the Mac, Debug builds are a separate app, **Attic Debug**: bundle IDs under
+`com.anthony.Attic.debug`, their own app group and Keychain group, and their own location in
+Finder's sidebar. Running from Xcode never takes over the Attic folder or sign-in of the
+Release copy in Applications, and the two can run side by side, each signed in on its own.
+
+To build without a certificate:
 
 ```bash
 xcodebuild -scheme Attic -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build

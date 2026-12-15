@@ -3,11 +3,21 @@
 // The team and bundle prefix the house's apps use.
 DEVELOPMENT_TEAM = 2926P5R4E2
 ATTIC_BUNDLE_PREFIX = com.anthony
+// Debug builds on the Mac are a separate app: their own bundle IDs, app group, Keychain
+// group and Finder location ("Attic Debug"), so an Xcode build never takes over the Attic
+// folder of the copy in Applications, and the two never share a sign-in.
+ATTIC_ID_SUFFIX =
+ATTIC_ID_SUFFIX[config=Debug][sdk=macosx*] = .debug
+ATTIC_DISPLAY_NAME = Attic
+ATTIC_DISPLAY_NAME[config=Debug][sdk=macosx*] = Attic Debug
+ATTIC_BUNDLE_ID = com.anthony.Attic$(ATTIC_ID_SUFFIX)
+ATTIC_KEYCHAIN_GROUP = $(AppIdentifierPrefix)$(ATTIC_BUNDLE_ID)
+
 ATTIC_APP_GROUP = group.com.anthony.Attic
 // On the Mac, a group.-prefixed group must also be in each target's provisioning profile,
 // or macOS blocks its folder (the File Provider's "can't create File Provider Storage").
 // A group named with the team prefix needs no profile entry.
-ATTIC_APP_GROUP[sdk=macosx*] = $(TeamIdentifierPrefix)com.anthony.Attic
+ATTIC_APP_GROUP[sdk=macosx*] = $(TeamIdentifierPrefix)$(ATTIC_BUNDLE_ID)
 
 MARKETING_VERSION = 0.2.2
 CURRENT_PROJECT_VERSION = 3

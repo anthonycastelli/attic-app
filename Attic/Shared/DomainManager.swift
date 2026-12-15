@@ -11,7 +11,8 @@ final class DomainManager: Sendable {
     var domain: NSFileProviderDomain {
         let domain = NSFileProviderDomain(
             identifier: NSFileProviderDomainIdentifier(AppGroup.domainIdentifier),
-            displayName: "Attic",
+            // "Attic Debug" for Xcode's Debug builds on the Mac, so the two never look alike.
+            displayName: Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Attic",
         )
         // Finder's Trash holds what's deleted here; the server keeps its own copy in
         // Attic's trash for 30 days.

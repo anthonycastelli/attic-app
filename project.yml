@@ -50,14 +50,14 @@ targets:
         com.apple.security.app-sandbox: true
         com.apple.security.network.client: true
         com.apple.security.application-groups: [$(ATTIC_APP_GROUP)]
-        keychain-access-groups: [$(AppIdentifierPrefix)com.anthony.Attic]
+        keychain-access-groups: [$(ATTIC_KEYCHAIN_GROUP)]
         com.apple.developer.applesignin: [Default]
     info:
       path: Attic/Info.plist
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        CFBundleDisplayName: Attic
+        CFBundleDisplayName: $(ATTIC_DISPLAY_NAME)
         CFBundleName: Attic
         # Read by AppGroup in AtticKit: the group's name differs on iOS and the Mac.
         AtticAppGroup: $(ATTIC_APP_GROUP)
@@ -82,7 +82,7 @@ targets:
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.anthony.Attic
+        PRODUCT_BUNDLE_IDENTIFIER: $(ATTIC_BUNDLE_ID)
         PRODUCT_NAME: Attic
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
@@ -108,13 +108,13 @@ targets:
         com.apple.security.app-sandbox: true
         com.apple.security.network.client: true
         com.apple.security.application-groups: [$(ATTIC_APP_GROUP)]
-        keychain-access-groups: [$(AppIdentifierPrefix)com.anthony.Attic]
+        keychain-access-groups: [$(ATTIC_KEYCHAIN_GROUP)]
     info:
       path: AtticFileProvider/Info.plist
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        CFBundleDisplayName: Attic
+        CFBundleDisplayName: $(ATTIC_DISPLAY_NAME)
         CFBundleName: Attic
         # Read by AppGroup in AtticKit: the group's name differs on iOS and the Mac.
         AtticAppGroup: $(ATTIC_APP_GROUP)
@@ -151,7 +151,7 @@ targets:
               Label: Link
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.anthony.Attic.FileProvider
+        PRODUCT_BUNDLE_IDENTIFIER: $(ATTIC_BUNDLE_ID).FileProvider
         PRODUCT_NAME: AtticFileProvider
         ENABLE_HARDENED_RUNTIME: YES
         # The extension's work happens off the main actor.
@@ -178,13 +178,13 @@ targets:
         com.apple.security.app-sandbox: true
         com.apple.security.network.client: true
         com.apple.security.application-groups: [$(ATTIC_APP_GROUP)]
-        keychain-access-groups: [$(AppIdentifierPrefix)com.anthony.Attic]
+        keychain-access-groups: [$(ATTIC_KEYCHAIN_GROUP)]
     info:
       path: AtticFileProviderUI/Info.plist
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        CFBundleDisplayName: Attic
+        CFBundleDisplayName: $(ATTIC_DISPLAY_NAME)
         CFBundleName: Attic
         # Read by AppGroup in AtticKit: the group's name differs on iOS and the Mac.
         AtticAppGroup: $(ATTIC_APP_GROUP)
@@ -211,7 +211,7 @@ targets:
               NSExtensionFileProviderActionActivationRule: "fileproviderItems.@count == 1 AND SUBQUERY ( fileproviderItems, $item, $item.userInfo.isFolder == NO AND $item.userInfo.showVersionHistory == YES ).@count == 1"
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.anthony.Attic.FileProviderUI
+        PRODUCT_BUNDLE_IDENTIFIER: $(ATTIC_BUNDLE_ID).FileProviderUI
         PRODUCT_NAME: AtticFileProviderUI
         ENABLE_HARDENED_RUNTIME: YES
 
@@ -233,13 +233,13 @@ targets:
         com.apple.security.app-sandbox: true
         com.apple.security.network.client: true
         com.apple.security.application-groups: [$(ATTIC_APP_GROUP)]
-        keychain-access-groups: [$(AppIdentifierPrefix)com.anthony.Attic]
+        keychain-access-groups: [$(ATTIC_KEYCHAIN_GROUP)]
     info:
       path: AtticWidgets/Info.plist
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        CFBundleDisplayName: Attic
+        CFBundleDisplayName: $(ATTIC_DISPLAY_NAME)
         CFBundleName: Attic
         # Read by AppGroup in AtticKit: the group's name differs on iOS and the Mac.
         AtticAppGroup: $(ATTIC_APP_GROUP)
@@ -247,7 +247,7 @@ targets:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.anthony.Attic.Widgets
+        PRODUCT_BUNDLE_IDENTIFIER: $(ATTIC_BUNDLE_ID).Widgets
         PRODUCT_NAME: AtticWidgets
         ENABLE_HARDENED_RUNTIME: YES
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
