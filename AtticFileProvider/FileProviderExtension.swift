@@ -66,9 +66,11 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension, 
             do {
                 let client = try self.requireClient()
                 guard let id = self.identifiers.id(for: identifier) else { throw NSFileProviderError(.noSuchItem) }
-                var dto = try await client.item(id)
-                progress.totalUnitCount = max(dto.size, 1)
+                // The details and the content at once: one round trip instead of two, for
+                // each of the many files git or a build opens.
+                async let details = client.item(id)
                 let (downloaded, version) = try await client.download(id, progress: progress)
+                var dto = try await details
                 // Move out of URLSession's folder before it's cleaned up.
                 let destination = try self.temporaryURL()
                 try FileManager.default.moveItem(at: downloaded, to: destination)

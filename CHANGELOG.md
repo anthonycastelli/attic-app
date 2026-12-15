@@ -9,6 +9,13 @@ Releasing renames Unreleased to the version and date and sets `MARKETING_VERSION
 
 ## [Unreleased]
 
+### Fixed
+
+- A brief server error no longer shows "couldn't connect to the server" in Finder: the app
+  tries again itself after a moment, so saves and opens carry on.
+- Opening a file that isn't downloaded yet takes one round trip to the server instead of
+  two, which adds up when git or a build reads many files.
+
 ## [0.2.2] - 2026-12-15
 
 ### Added

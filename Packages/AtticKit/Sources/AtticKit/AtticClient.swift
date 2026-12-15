@@ -285,6 +285,7 @@ public final class AtticClient: Sendable {
     func perform(_ build: @Sendable (URL) throws -> URLRequest, authenticated: Bool = true) async throws -> (Data, HTTPURLResponse) {
         var attempt = 0
         var refreshed = false
+        var serverRetries = 0
         while true {
             attempt += 1
             let base = try await self.connection.baseURL()
@@ -301,12 +302,26 @@ public final class AtticClient: Sendable {
                     _ = try await self.tokens.forceRefresh { [unowned self] in try await self.refresh($0) }
                     continue
                 }
+                if Self.isTransient(http.statusCode), serverRetries < Self.serverRetryDelays.count {
+                    try await Task.sleep(for: Self.serverRetryDelays[serverRetries])
+                    serverRetries += 1
+                    continue
+                }
                 return (data, http)
             } catch let error as URLError where attempt < 2 && error.code != .cancelled {
                 await self.connection.invalidate()
             }
         }
     }
+
+    /// A server error that rolled back, or a proxy whose server didn't answer: safe to send
+    /// again. Retried here after a short wait, instead of failing back to Finder, which
+    /// shows "couldn't connect" and waits much longer before trying again.
+    static func isTransient(_ status: Int) -> Bool {
+        status == 500 || status == 502 || status == 503
+    }
+
+    static let serverRetryDelays: [Duration] = [.milliseconds(300), .seconds(1), .seconds(3)]
 
     @discardableResult
     func send(_ method: String, _ path: String, query: [URLQueryItem] = [], body: (some Encodable & Sendable)? = String?.none,
@@ -495,6 +510,7 @@ public final class AtticClient: Sendable {
     public func download(_ id: UUID, version: Int64? = nil, progress: Progress? = nil) async throws -> (URL, contentVersion: Int64?) {
         let path = version.map { Endpoint.versionContent(id, $0) } ?? Endpoint.content(id)
         var refreshed = false
+        var serverRetries = 0
         while true {
             let base = try await self.connection.baseURL()
             var request = URLRequest(url: base.appending(path: path))
@@ -512,6 +528,12 @@ public final class AtticClient: Sendable {
             if status == 401, !refreshed {
                 refreshed = true
                 _ = try await self.tokens.forceRefresh { [unowned self] in try await self.refresh($0) }
+                continue
+            }
+            if Self.isTransient(status), serverRetries < Self.serverRetryDelays.count {
+                try? FileManager.default.removeItem(at: url)
+                try await Task.sleep(for: Self.serverRetryDelays[serverRetries])
+                serverRetries += 1
                 continue
             }
             guard status == 200 else {
