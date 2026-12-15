@@ -3,12 +3,13 @@ import FileProvider
 import Foundation
 import Observation
 
-/// What the menu bar shows about transfers: the system's progress for Attic's uploads
-/// and downloads, the recent activity log, and whether sync is paused.
+/// What the menu bar shows about transfers: uploads and downloads in flight (the system's
+/// overall progress plus the File Provider's own list of files), the recent activity log,
+/// and whether sync is paused.
 @Observable
 final class SyncStatus {
-    private(set) var uploading: Progress?
-    private(set) var downloading: Progress?
+    /// Uploads, then downloads; only the directions with files moving.
+    private(set) var transfers: [TransferSummary] = []
     private(set) var activity: [ActivityLog.Entry] = []
     private(set) var isPaused = AppGroup.defaults.bool(forKey: "syncPaused")
     @ObservationIgnored private var timer: Timer?
@@ -34,11 +35,20 @@ final class SyncStatus {
 
     func refresh() {
         self.activity = Array(ActivityLog.entries().prefix(5))
-        guard let manager = NSFileProviderManager(for: self.domains.domain) else { return }
-        let up = manager.globalProgress(for: .uploading)
-        let down = manager.globalProgress(for: .downloading)
-        self.uploading = up.isFinished || up.totalUnitCount == 0 ? nil : up
-        self.downloading = down.isFinished || down.totalUnitCount == 0 ? nil : down
+        let snapshot = TransferSnapshot.load()
+        let manager = NSFileProviderManager(for: self.domains.domain)
+        let up = manager.flatMap { TransferSummary.System($0.globalProgress(for: .uploading)) }
+        let down = manager.flatMap { TransferSummary.System($0.globalProgress(for: .downloading)) }
+        let transfers = [
+            TransferSummary(.upload, snapshot: snapshot, system: up),
+            TransferSummary(.download, snapshot: snapshot, system: down),
+        ].compactMap(\.self)
+        // Unchanged values don't redraw the menu bar window every second.
+        if transfers != self.transfers { self.transfers = transfers }
+    }
+
+    func transfer(_ direction: TransferDirection) -> TransferSummary? {
+        self.transfers.first { $0.direction == direction }
     }
 
     /// Pausing disconnects the domain: Finder keeps showing files, and nothing syncs

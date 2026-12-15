@@ -40,6 +40,7 @@
             await self.render("mac-welcome-network", WelcomeView(step: .network), model: signedOut, into: folder)
             await self.render("mac-welcome-finder", WelcomeView(step: .finder), model: signedOut, into: folder)
             await self.render("mac-menubar-signedout", MenuBarView(), model: signedOut, into: folder)
+            await self.renderTransfers(into: folder)
 
             // Signed in, as the dev server's owner.
             guard let (client, account) = await self.signIn() else {
@@ -69,6 +70,32 @@
                 let invite = InviteDetails(user: created.user, code: created.inviteCode, url: created.inviteURL)
                 await self.render("mac-invite-ready", InviteLinkSheet(invite: invite), model: model, into: folder)
             }
+        }
+
+        /// The menu bar while a project syncs, from a sample snapshot written where the File
+        /// Provider writes it (this Debug app's own group container), so the app's real
+        /// reading path draws it. Needs no server.
+        private static func renderTransfers(into folder: URL) async {
+            let url = TransferSnapshot.defaultURL
+            let writer = Task {
+                while !Task.isCancelled {
+                    let snapshot = TransferSnapshot(
+                        files: [
+                            .init(direction: .upload, name: "Kitchen remodel walkthrough.mov", completedBytes: 310_000_000, totalBytes: 712_000_000, startedAt: .now),
+                            .init(direction: .upload, name: "Package.resolved", completedBytes: 6000, totalBytes: 8000, startedAt: .now),
+                            .init(direction: .upload, name: "AtticClient.swift", completedBytes: 9000, totalBytes: 24000, startedAt: .now),
+                            .init(direction: .download, name: "Taxes 2025.pdf", completedBytes: 1_200_000, totalBytes: 4_000_000, startedAt: .now),
+                        ],
+                        uploads: .init(active: 14, finished: 398, completedBytes: 341_000_000, totalBytes: 790_000_000),
+                        downloads: .init(active: 1, completedBytes: 1_200_000, totalBytes: 4_000_000),
+                    )
+                    try? JSONEncoder().encode(snapshot).write(to: url, options: .atomic)
+                    try? await Task.sleep(for: .seconds(1))
+                }
+            }
+            await self.render("mac-menubar-transfers", MenuBarView(), model: PreviewData.model, into: folder, settle: 2)
+            writer.cancel()
+            try? FileManager.default.removeItem(at: url)
         }
 
         /// Signs in for this run only: the tokens stay in memory.

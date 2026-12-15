@@ -66,17 +66,22 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension, 
             do {
                 let client = try self.requireClient()
                 guard let id = self.identifiers.id(for: identifier) else { throw NSFileProviderError(.noSuchItem) }
-                // The details and the content at once: one round trip instead of two, for
-                // each of the many files git or a build opens.
-                async let details = client.item(id)
-                let (downloaded, version) = try await client.download(id, progress: progress)
-                var dto = try await details
-                // Move out of URLSession's folder before it's cleaned up.
-                let destination = try self.temporaryURL()
-                try FileManager.default.moveItem(at: downloaded, to: destination)
-                if let version, version != dto.contentVersion {
-                    // Changed between the two requests: describe what was downloaded.
-                    dto = try await client.item(id)
+                // Shown in the app's Activity while it downloads; named once the details arrive.
+                let (destination, dto) = try await TransferMonitor.shared.track(.download, name: nil, totalBytes: 0, progress: progress) { transfer in
+                    // The details and the content at once: one round trip instead of two, for
+                    // each of the many files git or a build opens.
+                    async let content = client.download(id, progress: progress)
+                    var dto = try await client.item(id)
+                    TransferMonitor.shared.update(transfer, name: dto.name, totalBytes: dto.size)
+                    let (downloaded, version) = try await content
+                    // Move out of URLSession's folder before it's cleaned up.
+                    let destination = try self.temporaryURL()
+                    try FileManager.default.moveItem(at: downloaded, to: destination)
+                    if let version, version != dto.contentVersion {
+                        // Changed between the two requests: describe what was downloaded.
+                        dto = try await client.item(id)
+                    }
+                    return (destination, dto)
                 }
                 ActivityLog.record(.downloaded, name: dto.name)
                 completionHandler(destination, FileProviderItem(dto, identifiers: self.identifiers), nil)

@@ -91,6 +91,16 @@
         }
       }
     },
+    "%lld of %lld files" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld files"
+          }
+        }
+      }
+    },
     "%lld to upload" : {},
     "30 Days" : {},
     "7 Days" : {},
@@ -98,6 +108,7 @@
     "A different Attic server is answering at %@. If your server was reset or reinstalled, sign in again." : {},
     "A different Attic server is answering at %@. Sign in to it to continue." : {},
     "A different server is answering at %@" : {},
+    "About %@ left" : {},
     "Accept files for" : {},
     "Access" : {},
     "Account" : {},
@@ -216,6 +227,18 @@
     "Done" : {},
     "Downloaded" : {},
     "Downloading" : {},
+    "Downloading %lld files · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Downloading %1$lld files · %2$@"
+          }
+        }
+      }
+    },
+    "Downloading ^[%lld file](inflect: true)" : {},
+    "Downloading · %@" : {},
     "Downloads" : {},
     "Duplicates" : {},
     "Earlier versions" : {},
@@ -476,6 +499,7 @@
     "Swipe left on someone to send a new invite link or set a new password." : {},
     "Sync" : {},
     "Sync is paused." : {},
+    "Syncing" : {},
     "Takes no space until you open a file. Mac frees space on its own when needed." : {},
     "Tells you how much space you've used in Attic and how much is left." : {},
     "The address your Attic's owner gave you, or the invite link they sent, such as attic.example.com/join/ABCD-EFGH." : {},
@@ -531,6 +555,7 @@
       }
     },
     "Uploading %lld items" : {},
+    "Uploading ^[%lld file](inflect: true)" : {},
     "Uploading · %@" : {},
     "Use Cellular Data" : {},
     "Use Password Instead" : {},

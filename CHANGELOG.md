@@ -9,6 +9,10 @@ Releasing renames Unreleased to the version and date and sets `MARKETING_VERSION
 
 ## [Unreleased]
 
+### Added
+
+- Activity shows files uploading and downloading as they go: an overall bar with how many files and bytes are left, and the largest files in flight, each with its own progress. On the Mac it's in the menu bar; on iPhone and iPad, at the top of the Activity tab.
+
 ## [0.2.3] - 2026-12-15
 
 ### Fixed

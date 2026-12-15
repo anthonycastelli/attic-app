@@ -156,8 +156,8 @@ struct LinkRow: View {
     }
 }
 
-/// The Activity tab: what others did in your Attic, from the server, then what this iPhone
-/// uploaded, downloaded, shared, renamed and deleted.
+/// The Activity tab: files syncing now, what others did in your Attic, from the server,
+/// then what this iPhone uploaded, downloaded, shared, renamed and deleted.
 struct ActivityTab: View {
     @Environment(AppModel.self) private var model
     @Environment(ServerActivity.self) private var server
@@ -166,6 +166,15 @@ struct ActivityTab: View {
     var body: some View {
         NavigationStack {
             List {
+                // Files the Files app is moving right now, while this tab is open.
+                if !self.model.sync.transfers.isEmpty {
+                    Section("Syncing") {
+                        ForEach(self.model.sync.transfers) { summary in
+                            TransferView(summary: summary)
+                                .padding(.vertical, 4)
+                        }
+                    }
+                }
                 if !self.server.notifications.isEmpty {
                     Section("For You") {
                         ForEach(self.server.notifications) { note in
@@ -199,7 +208,7 @@ struct ActivityTab: View {
                 }
             }
             .overlay {
-                if self.entries.isEmpty, self.server.notifications.isEmpty {
+                if self.entries.isEmpty, self.server.notifications.isEmpty, self.model.sync.transfers.isEmpty {
                     ContentUnavailableView("No Activity Yet", systemImage: "clock",
                                            description: Text("Files you open, add and share show up here, and so do files others add to folders you share."))
                 }
@@ -207,6 +216,8 @@ struct ActivityTab: View {
             .navigationTitle("Activity")
             .task { await self.reload() }
             .refreshable { await self.reload() }
+            .onAppear { self.model.sync.startUpdating() }
+            .onDisappear { self.model.sync.stopUpdating() }
             // Seen once the tab has been open a moment.
             .task {
                 try? await Task.sleep(for: .seconds(2))

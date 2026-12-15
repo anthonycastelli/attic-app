@@ -61,6 +61,17 @@ extension FileProviderExtension {
     }
 
     private func uploadNew(_ url: URL, named name: String, in parent: UUID, client: AtticClient, progress: Progress) async throws -> ItemDTO {
+        try await TransferMonitor.shared.track(.upload, name: name, totalBytes: Self.size(of: url), progress: progress) { _ in
+            try await self.uploadNewUntracked(url, named: name, in: parent, client: client, progress: progress)
+        }
+    }
+
+    /// The size of a file about to upload, for the app's Activity.
+    static func size(of url: URL) -> Int64 {
+        Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+    }
+
+    private func uploadNewUntracked(_ url: URL, named name: String, in parent: UUID, client: AtticClient, progress: Progress) async throws -> ItemDTO {
         do {
             return try await client.upload(url, parentID: parent, name: name, progress: progress)
         } catch let error as AtticClientError where error.code == .nameTaken {
@@ -101,14 +112,16 @@ extension FileProviderExtension {
                 var current: ItemDTO?
 
                 if changedFields.contains(.contents), let url {
-                    current = try await self.uploadEdit(
-                        url,
-                        of: id,
-                        name: item.filename,
-                        base: baseContent,
-                        client: client,
-                        progress: progress,
-                    )
+                    current = try await TransferMonitor.shared.track(.upload, name: item.filename, totalBytes: Self.size(of: url), progress: progress) { _ in
+                        try await self.uploadEdit(
+                            url,
+                            of: id,
+                            name: item.filename,
+                            base: baseContent,
+                            client: client,
+                            progress: progress,
+                        )
+                    }
                 }
 
                 if !changedFields.isDisjoint(with: [.filename, .parentItemIdentifier]), id != self.identifiers.rootID {

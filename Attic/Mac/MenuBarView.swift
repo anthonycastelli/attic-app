@@ -17,7 +17,7 @@ struct MenuBarIcon: View {
 }
 
 /// The menu bar window from the mockup: the server and connection, transfers in
-/// progress, recent activity, and Open Folder, Pause Sync and Settings.
+/// progress (overall and the largest files), recent activity, and Open Folder, Pause Sync and Settings.
 struct MenuBarView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
@@ -27,13 +27,10 @@ struct MenuBarView: View {
         VStack(alignment: .leading, spacing: 0) {
             if let account = self.model.account, self.model.phase == .signedIn {
                 self.header(account)
-                if let upload = self.model.sync.uploading {
+                ForEach(self.model.sync.transfers) { summary in
                     Divider()
-                    TransferSection(title: "Uploading", progress: upload)
-                }
-                if let download = self.model.sync.downloading {
-                    Divider()
-                    TransferSection(title: "Downloading", progress: download)
+                    TransferView(summary: summary)
+                        .padding(14)
                 }
                 if !self.model.sync.activity.isEmpty {
                     Divider()
@@ -100,11 +97,17 @@ struct MenuBarView: View {
 
     private var statusLine: String {
         if self.model.sync.isPaused { return String(localized: "Paused") }
-        if let upload = self.model.sync.uploading {
-            let files = upload.fileTotalCount ?? 0
+        if let upload = self.model.sync.transfer(.upload) {
+            let files = upload.remainingFiles ?? 0
             return files > 0
                 ? String(localized: "Uploading \(files) files · \(self.model.route.label)")
                 : String(localized: "Uploading · \(self.model.route.label)")
+        }
+        if let download = self.model.sync.transfer(.download) {
+            let files = download.remainingFiles ?? 0
+            return files > 0
+                ? String(localized: "Downloading \(files) files · \(self.model.route.label)")
+                : String(localized: "Downloading · \(self.model.route.label)")
         }
         if let host = self.model.differentServerHost { return String(localized: "A different server is answering at \(host)") }
         if self.model.route == .offline { return String(localized: "Can't reach your server") }
@@ -189,31 +192,6 @@ struct MenuBarView: View {
     }
 }
 
-/// "Uploading 3 files — 301 of 712 MB · About 1 min left".
-struct TransferSection: View {
-    let title: LocalizedStringResource
-    let progress: Progress
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(self.title).font(.caption.weight(.semibold))
-                Spacer()
-                if let remaining = self.progress.estimatedTimeRemaining {
-                    Text(Duration.seconds(remaining), format: .units(allowed: [.hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 1))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            ProgressView(value: self.progress.fractionCompleted)
-            Text("\(self.progress.completedUnitCount.formattedFileSize) of \(self.progress.totalUnitCount.formattedFileSize)")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .padding(14)
-    }
-}
-
 extension ActivityLog.Kind {
     var symbol: String {
         switch self {
@@ -263,13 +241,5 @@ extension ActivityLog.Kind {
             MenuBarIcon(route: .offline, isSignedIn: false)
         }
         .padding()
-    }
-
-    #Preview("Transfer") {
-        let progress = Progress(totalUnitCount: 100)
-        progress.completedUnitCount = 40
-        return TransferSection(title: "Uploading", progress: progress)
-            .padding()
-            .frame(width: 320)
     }
 #endif
