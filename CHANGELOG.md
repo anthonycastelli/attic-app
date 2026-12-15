@@ -9,6 +9,8 @@ Releasing renames Unreleased to the version and date and sets `MARKETING_VERSION
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-15
+
 ### Added
 
 - **Sign Out…** in the Mac menu bar's More menu, next to Settings and Quit.
@@ -17,7 +19,7 @@ Releasing renames Unreleased to the version and date and sets `MARKETING_VERSION
 
 - The app no longer signs you out, and the Attic folder no longer disappears from Finder,
   after the Mac sleeps or the network drops while it renews your sign-in, or when the
-  Keychain can't be read for a moment. With the next server release, a renewal whose reply
+  Keychain can't be read for a moment. With server 0.2.2 or later, a renewal whose reply
   was lost is simply tried again.
 - Signing out on the Mac keeps files that hadn't uploaded yet in a folder Finder opens,
   instead of deleting them with the rest of Attic's folder.
@@ -117,6 +119,7 @@ iPad it's a file browser with Files app support, sharing, activity and account t
   Finder's preview. It used to fail with "Unable to Remove Download"; the file is now freed as
   soon as it's closed.
 
-[Unreleased]: https://github.com/anthonycastelli/attic-app/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/anthonycastelli/attic-app/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/anthonycastelli/attic-app/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/anthonycastelli/attic-app/compare/v0.1.0...v0.2.1
 [0.1.0]: https://github.com/anthonycastelli/attic-app/releases/tag/v0.1.0
