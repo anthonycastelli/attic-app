@@ -16,8 +16,8 @@ struct MenuBarIcon: View {
     }
 }
 
-/// The menu bar window from the mockup: the server and connection, transfers in
-/// progress (overall and the largest files), recent activity, and Open Folder, Pause Sync and Settings.
+/// The menu bar window from the mockup: the server and connection, recent activity with the
+/// files moving now at the top, each with its own bar, and Open Folder, Pause Sync and Settings.
 struct MenuBarView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
@@ -27,12 +27,7 @@ struct MenuBarView: View {
         VStack(alignment: .leading, spacing: 0) {
             if let account = self.model.account, self.model.phase == .signedIn {
                 self.header(account)
-                ForEach(self.model.sync.transfers) { summary in
-                    Divider()
-                    TransferView(summary: summary)
-                        .padding(14)
-                }
-                if !self.model.sync.activity.isEmpty {
+                if !self.model.sync.activity.isEmpty || !self.model.sync.transfers.isEmpty {
                     Divider()
                     self.recentActivity
                 }
@@ -119,6 +114,12 @@ struct MenuBarView: View {
             Text("Recent Activity")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
+            ForEach(self.model.sync.transfers) { summary in
+                ForEach(summary.files) { file in
+                    TransferringFileRow(file: file)
+                }
+                MoreTransfersRow(summary: summary)
+            }
             ForEach(self.model.sync.activity) { entry in
                 HStack(spacing: 8) {
                     Image(systemName: entry.kind.symbol)

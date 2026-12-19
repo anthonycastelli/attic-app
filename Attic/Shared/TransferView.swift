@@ -1,92 +1,66 @@
 import AtticKit
 import SwiftUI
 
-/// One direction of transfers in Activity: "Uploading 312 files", an overall bar with
-/// bytes and files done, then the largest files in flight, each with its own bar.
-///
-/// A project of thousands of small files moves at once, so it's always one summary and a
-/// few rows ("and 9 more"), never a row per file.
-struct TransferView: View {
-    let summary: TransferSummary
+/// A file moving right now, as a row of Recent Activity: its name, then a bar and how much
+/// has moved where a finished file shows "Downloaded · 10 seconds ago". Once it finishes,
+/// the File Provider logs it and the same file comes back as an ordinary activity row.
+struct TransferringFileRow: View {
+    let file: TransferSnapshot.File
+    /// The icon column's width, to line up with the activity rows around it.
+    var iconWidth: CGFloat = 16
+    var spacing: CGFloat = 8
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                Label(self.title, systemImage: self.summary.direction == .upload ? "arrow.up.circle" : "arrow.down.circle")
-                    .font(.caption.weight(.semibold))
-                Spacer()
-                if let remaining = self.summary.estimatedTimeRemaining, remaining.isFinite, remaining > 0 {
-                    Text("About \(Duration.seconds(remaining), format: .units(allowed: [.hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 1)) left")
+        HStack(spacing: self.spacing) {
+            Image(systemName: self.file.direction == .upload ? "arrow.up.circle" : "arrow.down.circle")
+                .foregroundStyle(.tint)
+                .symbolEffect(.pulse, options: .repeating)
+                .frame(width: self.iconWidth)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(self.file.name)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                HStack(spacing: 8) {
+                    ProgressView(value: self.file.fraction)
+                        .controlSize(.mini)
+                    Text("\(self.file.completedBytes.formattedFileSize) of \(self.file.totalBytes.formattedFileSize)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                        .fixedSize()
                 }
             }
-            ProgressView(value: self.summary.fraction)
-                .accessibilityLabel(Text(self.title))
-            Text(self.detail)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-            if !self.summary.files.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(self.summary.files) { file in
-                        FileTransferRow(file: file)
-                    }
-                    if self.summary.moreFiles > 0 {
-                        Text("and \(self.summary.moreFiles) more")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .padding(.top, 4)
-            }
         }
-    }
-
-    private var title: String {
-        let count = self.summary.remainingFiles ?? 0
-        // AttributedString applies the inflection ("1 file", "2 files"); String(localized:) doesn't.
-        let title: AttributedString = switch (self.summary.direction, count > 0) {
-        case (.upload, true): AttributedString(localized: "Uploading ^[\(count) file](inflect: true)")
-        case (.upload, false): AttributedString(localized: "Uploading")
-        case (.download, true): AttributedString(localized: "Downloading ^[\(count) file](inflect: true)")
-        case (.download, false): AttributedString(localized: "Downloading")
-        }
-        return String(title.characters)
-    }
-
-    /// "301 MB of 712 MB · 128 of 412 files".
-    private var detail: String {
-        let bytes = String(localized: "\(self.summary.completedBytes.formattedFileSize) of \(self.summary.totalBytes.formattedFileSize)")
-        guard let total = self.summary.totalFiles, total > 1 else { return bytes }
-        let files = String(localized: "\(self.summary.completedFiles ?? 0) of \(total) files")
-        return "\(bytes) · \(files)"
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(self.file.direction == .upload ? "Uploading \(self.file.name)" : "Downloading \(self.file.name)"))
+        .accessibilityValue(Text(self.file.fraction, format: .percent.precision(.fractionLength(0))))
     }
 }
 
-/// A file in flight: its name, how much has moved, and a small bar.
-struct FileTransferRow: View {
-    let file: TransferSnapshot.File
+/// Under a direction's listed files: "and 9 more uploading", for the files in flight that
+/// don't get a row. A project of thousands of small files moves at once, so the list never
+/// grows a row per file.
+struct MoreTransfersRow: View {
+    let summary: TransferSummary
+    var iconWidth: CGFloat = 16
+    var spacing: CGFloat = 8
+
+    /// Nil when every file in flight has its own row.
+    static func count(_ summary: TransferSummary) -> Int? {
+        let count = max(summary.moreFiles, (summary.remainingFiles ?? 0) - summary.files.count)
+        return count > 0 ? count : nil
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(self.file.name)
-                    .font(.callout)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Spacer()
-                Text("\(self.file.completedBytes.formattedFileSize) of \(self.file.totalBytes.formattedFileSize)")
+        if let count = Self.count(self.summary) {
+            HStack(spacing: self.spacing) {
+                Color.clear.frame(width: self.iconWidth, height: 1)
+                Text(self.summary.direction == .upload ? "and \(count) more uploading" : "and \(count) more downloading")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
-                    .layoutPriority(1)
             }
-            ProgressView(value: self.file.fraction)
-                .controlSize(.mini)
-                .accessibilityHidden(true)
         }
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -94,16 +68,12 @@ struct FileTransferRow: View {
     #Preview("Transfers") {
         let files = [
             TransferSnapshot.File(direction: .upload, name: "Kitchen remodel walkthrough.mov", completedBytes: 310_000_000, totalBytes: 712_000_000, startedAt: .now),
-            TransferSnapshot.File(direction: .upload, name: "Package.resolved", completedBytes: 2000, totalBytes: 8000, startedAt: .now),
+            TransferSnapshot.File(direction: .download, name: "WH_crystal_fallen_leaning_M_01_Break.fbx", completedBytes: 1_200_000, totalBytes: 4_000_000, startedAt: .now),
         ]
-        let snapshot = TransferSnapshot(files: files, uploads: .init(active: 11, finished: 128, completedBytes: 340_000_000, totalBytes: 790_000_000))
-        let system = TransferSummary.System(completedBytes: 340_000_000, totalBytes: 790_000_000, completedFiles: 128, totalFiles: 412, estimatedTimeRemaining: 95)
-        let download = TransferSnapshot(files: [
-            TransferSnapshot.File(direction: .download, name: "Taxes 2025.pdf", completedBytes: 1_200_000, totalBytes: 4_000_000, startedAt: .now),
-        ], downloads: .init(active: 1, completedBytes: 1_200_000, totalBytes: 4_000_000))
-        return VStack(alignment: .leading, spacing: 20) {
-            TransferView(summary: TransferSummary(.upload, snapshot: snapshot, system: system)!)
-            TransferView(summary: TransferSummary(.download, snapshot: download, system: nil)!)
+        let snapshot = TransferSnapshot(files: [files[0]], uploads: .init(active: 11, finished: 128, completedBytes: 340_000_000, totalBytes: 790_000_000))
+        return VStack(alignment: .leading, spacing: 6) {
+            ForEach(files) { TransferringFileRow(file: $0) }
+            MoreTransfersRow(summary: TransferSummary(.upload, snapshot: snapshot, system: nil)!)
         }
         .padding(14)
         .frame(width: 320)

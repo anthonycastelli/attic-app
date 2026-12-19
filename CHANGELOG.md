@@ -9,6 +9,11 @@ Releasing renames Unreleased to the version and date and sets `MARKETING_VERSION
 
 ## [Unreleased]
 
+### Changed
+
+- Files uploading or downloading now show in Recent Activity with their own progress bar, in place of the separate transfers section above it, on Mac and iPhone.
+- Activity on iPhone shows the folder path under each item from your server, so you can tell which Traps_01 someone added files to (needs a server that sends it).
+
 ## [0.2.4] - 2026-12-15
 
 ### Added

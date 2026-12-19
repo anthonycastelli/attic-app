@@ -156,8 +156,8 @@ struct LinkRow: View {
     }
 }
 
-/// The Activity tab: files syncing now, what others did in your Attic, from the server,
-/// then what this iPhone uploaded, downloaded, shared, renamed and deleted.
+/// The Activity tab: what others did in your Attic, from the server, then files syncing
+/// now and what this iPhone uploaded, downloaded, shared, renamed and deleted.
 struct ActivityTab: View {
     @Environment(AppModel.self) private var model
     @Environment(ServerActivity.self) private var server
@@ -166,15 +166,6 @@ struct ActivityTab: View {
     var body: some View {
         NavigationStack {
             List {
-                // Files the Files app is moving right now, while this tab is open.
-                if !self.model.sync.transfers.isEmpty {
-                    Section("Syncing") {
-                        ForEach(self.model.sync.transfers) { summary in
-                            TransferView(summary: summary)
-                                .padding(.vertical, 4)
-                        }
-                    }
-                }
                 if !self.server.notifications.isEmpty {
                     Section("For You") {
                         ForEach(self.server.notifications) { note in
@@ -184,6 +175,11 @@ struct ActivityTab: View {
                                     .frame(width: 28)
                                 VStack(alignment: .leading) {
                                     Text(verbatim: note.text).fontWeight(note.readAt == nil ? .semibold : .regular)
+                                    if let path = note.itemPath {
+                                        Text(verbatim: path)
+                                            .font(.caption).foregroundStyle(.secondary)
+                                            .lineLimit(1).truncationMode(.head)
+                                    }
                                     Text(note.createdAt.formatted(.relative(presentation: .named)))
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
@@ -192,8 +188,16 @@ struct ActivityTab: View {
                         }
                     }
                 }
-                if !self.entries.isEmpty {
+                if !self.entries.isEmpty || !self.model.sync.transfers.isEmpty {
                     Section(self.server.notifications.isEmpty ? "" : String(localized: "On This iPhone")) {
+                        // Files the Files app is moving right now, while this tab is open,
+                        // each with its own bar until it lands in the list below.
+                        ForEach(self.model.sync.transfers) { summary in
+                            ForEach(summary.files) { file in
+                                TransferringFileRow(file: file, iconWidth: 28, spacing: 8)
+                            }
+                            MoreTransfersRow(summary: summary, iconWidth: 28, spacing: 8)
+                        }
                         ForEach(self.entries) { entry in
                             HStack {
                                 Image(systemName: Self.symbol(entry.kind)).foregroundStyle(.secondary).frame(width: 28)

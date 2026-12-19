@@ -158,17 +158,18 @@ public enum SampleData {
         NotificationDTO(
             id: UUID(), kind: .mention, text: "Riley Smith mentioned you on Taxes 2025.pdf: @alex is this the final one?",
             itemID: rootChildren[3].id, itemName: "Taxes 2025.pdf", actorName: "Riley Smith", count: 1,
-            createdAt: now.addingTimeInterval(-5400), readAt: nil,
+            createdAt: now.addingTimeInterval(-5400), readAt: nil, itemPath: "My Attic/Taxes 2025.pdf",
         ),
         NotificationDTO(
             id: UUID(), kind: .fileRequest, text: "Grandma June sent 2 files to Documents",
             itemID: rootChildren[0].id, itemName: "Documents", actorName: "Grandma June", count: 2,
-            createdAt: now.addingTimeInterval(-9000), readAt: nil,
+            createdAt: now.addingTimeInterval(-9000), readAt: nil, itemPath: "My Attic/Documents",
         ),
         NotificationDTO(
             id: UUID(), kind: .added, text: "Riley Smith added 12 files to Family Photos",
             itemID: rootChildren[1].id, itemName: "Family Photos", actorName: "Riley Smith", count: 12,
             createdAt: now.addingTimeInterval(-86400), readAt: now.addingTimeInterval(-80000),
+            itemPath: "My Attic/Family/Family Photos",
         ),
     ]
 }
