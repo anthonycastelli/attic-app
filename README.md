@@ -136,6 +136,26 @@ AtticAPI and HouseKit, so run them on your Mac before releasing:
 swift test --package-path Packages/AtticKit
 ```
 
+### The Mac disk image
+
+Archive the Mac app in Xcode (Product › Archive, then Distribute App › Direct Distribution,
+which signs it with Developer ID and notarizes it), then make the disk image from the
+exported app:
+
+```bash
+Tools/dmg/make-dmg.sh --notarize attic-notary --upload ~/Desktop/Attic.app
+```
+
+It makes `build/dmg/Attic-X.Y.Z-mac.dmg`: Attic on the left, an arrow, and a link to
+Applications on the right, over Attic's background (`Tools/dmg/background.swift` draws it at
+1x and 2x). It signs the image with the keychain's Developer ID Application identity,
+notarizes and staples it with the `attic-notary` profile (make it once with
+`xcrun notarytool store-credentials attic-notary`), and `--upload` attaches it to the
+version's GitHub release. The app's Update button downloads the release's `-mac.dmg`, and
+opens the release page when there isn't one. Leave out `--notarize` or `--upload` to skip
+those steps, and see `--help` for the rest. Arranging the window drives Finder, so the
+first run asks to let Terminal control it.
+
 ## Layout
 
 | Path | What lives there |
