@@ -23,6 +23,10 @@ public struct ServerAccount: Codable, Sendable, Hashable {
     /// What the server offers beyond the basics, from its server info. Missing from
     /// accounts saved before the app read it, until the app next connects.
     public var features: [String]?
+    /// The server's version and the newest release it knows of, from its server info, for
+    /// the update notice admins get. Missing until the app next connects.
+    public var serverVersion: String?
+    public var latestServerRelease: ServerRelease?
 
     public init(
         serverID: UUID,
@@ -64,6 +68,20 @@ public struct ServerAccount: Codable, Sendable, Hashable {
         self.remoteURL = info.remoteURL
         if let pin = info.lanCertificatePin { self.certificatePin = pin }
         self.features = info.features
+        self.serverVersion = info.version
+        self.latestServerRelease = info.latestRelease
+    }
+
+    /// The newer server release an admin can install, if there is one.
+    public var serverUpdate: ServerRelease? {
+        guard self.user.role.isAdmin, let latest = self.latestServerRelease, let version = self.serverVersion,
+              ReleaseVersion.isNewer(latest.version, than: version) else { return nil }
+        return latest
+    }
+
+    /// Server › Update in the web app, where an admin installs a new server release.
+    public var serverUpdatePageURL: URL? {
+        self.webURL?.appending(path: ServerRelease.updatePagePath)
     }
 }
 
@@ -99,7 +117,11 @@ public struct AccountStore: Sendable {
 
     /// Whether a refresh token may be saved: true unless the Keychain says there's none.
     var hasRefreshToken: Bool {
-        (try? self.readRefreshToken()).map { $0 != nil } ?? true
+        do {
+            return try self.readRefreshToken() != nil
+        } catch {
+            return true
+        }
     }
 
     public func setRefreshToken(_ token: String) throws {

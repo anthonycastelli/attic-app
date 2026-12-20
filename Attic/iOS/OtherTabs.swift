@@ -263,6 +263,53 @@ struct ActivityTab: View {
     }
 }
 
+/// New versions of Attic, near the top of Account: the app (TestFlight or the release
+/// page, since iOS can't install it from GitHub) and, for admins, the server.
+struct UpdatesSection: View {
+    private var updates = UpdateNotices.shared
+
+    var body: some View {
+        if self.updates.appUpdate != nil || self.updates.serverUpdate != nil {
+            Section {
+                if let app = self.updates.appUpdate {
+                    Button {
+                        Task { await self.updates.updateApp() }
+                    } label: {
+                        LabeledContent {
+                            Image(systemName: "arrow.up.forward.app")
+                        } label: {
+                            Label {
+                                Text("Attic \(app.version) is available")
+                                Text("You have \(UpdateNotices.appVersion).")
+                            } icon: {
+                                Image(systemName: "arrow.down.app")
+                            }
+                        }
+                    }
+                }
+                if let server = self.updates.serverUpdate {
+                    Button {
+                        self.updates.openServerUpdatePage()
+                    } label: {
+                        LabeledContent {
+                            Image(systemName: "arrow.up.forward.app")
+                        } label: {
+                            Label {
+                                Text("Your server can update to \(server.version)")
+                                Text("Install it from Server › Update in Attic on the web.")
+                            } icon: {
+                                Image(systemName: "server.rack")
+                            }
+                        }
+                    }
+                }
+            } header: {
+                Text("Updates")
+            }
+        }
+    }
+}
+
 /// The Account tab: storage, connection, Files app, admin and signing out.
 struct AccountTab: View {
     @Environment(AppModel.self) private var model
@@ -296,6 +343,7 @@ struct AccountTab: View {
                             NavigationLink("Manage Storage") { StorageView() }
                         }
                     }
+                    UpdatesSection()
                     if self.model.differentServerHost == nil {
                         SignInMethodsSection()
                     }

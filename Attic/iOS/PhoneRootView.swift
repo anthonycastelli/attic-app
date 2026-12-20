@@ -67,6 +67,7 @@ struct PhoneTabsView: View {
     @State private var tab = PhoneTab.files
     @State private var activity = ServerActivity()
     @State private var alerts = ActivityAlerts.shared
+    @State private var updates = UpdateNotices.shared
 
     var body: some View {
         TabView(selection: self.$tab) {
@@ -75,6 +76,8 @@ struct PhoneTabsView: View {
             Tab("Activity", systemImage: "clock", value: .activity) { ActivityTab() }
                 .badge(self.activity.unreadCount)
             Tab("Account", systemImage: "person.crop.circle", value: .account) { AccountTab() }
+                // A new version of Attic, for the app or the server, marks Account.
+                .badge(self.updates.appUpdate != nil || self.updates.serverUpdate != nil ? 1 : 0)
             // The search role: iOS draws it as its own glass button at the end of the
             // tab bar, apart from the others, and it slides open into the field.
             Tab(value: .search, role: .search) { SearchTab() }
@@ -91,7 +94,9 @@ struct PhoneTabsView: View {
         }
         // Checks for news each time Attic comes to the front.
         .task(id: self.scenePhase) {
-            guard self.scenePhase == .active, self.model.account?.supports(.notifications) == true else { return }
+            guard self.scenePhase == .active else { return }
+            await UpdateNotices.shared.check(account: self.model.account)
+            guard self.model.account?.supports(.notifications) == true else { return }
             await self.activity.load(self.model.client)
         }
     }

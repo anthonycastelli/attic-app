@@ -9,10 +9,18 @@ Releasing renames Unreleased to the version and date and sets `MARKETING_VERSION
 
 ## [Unreleased]
 
+### Added
+
+- Attic says when a new version is out, with one notification per version. On the Mac it's in the menu bar panel, and Update downloads the new version from GitHub and opens it. On iPhone and iPad it's at the top of Account, and opens TestFlight or the release page. Admins also hear when their server has an update, with a link to Server › Update in Attic on the web (needs a server that reports it).
+
 ### Changed
 
 - Files uploading or downloading now show in Recent Activity with their own progress bar, in place of the separate transfers section above it, on Mac and iPhone.
 - Activity on iPhone shows the folder path under each item from your server, so you can tell which Traps_01 someone added files to (needs a server that sends it).
+
+### Fixed
+
+- If this device's saved sign-in is missing from the Keychain, Attic now asks you to sign in again instead of starting with an account it can't use.
 
 ## [0.2.4] - 2026-12-15
 

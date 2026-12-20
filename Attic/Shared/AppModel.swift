@@ -79,12 +79,16 @@ final class AppModel {
         #if os(macOS)
             // The Mac runs in the menu bar all day, so it posts Activity as it happens.
             ActivityAlerts.shared.start(client)
+            // And says when a new Attic is out, for the app or (for admins) the server.
+            UpdateNotices.shared.start(self)
         #endif
         Task {
             do {
                 _ = try await client.serverInfo()
                 _ = try await client.me()
                 self.account = await client.account
+                // The server info just read says whether the server has an update.
+                await UpdateNotices.shared.check(account: self.account)
             } catch {
                 await self.handle(error)
             }
@@ -136,6 +140,8 @@ final class AppModel {
     private func reset() async {
         await self.domains.removeAll()
         await ActivityAlerts.shared.reset()
+        // The next account may not be an admin: forget the server's update.
+        await UpdateNotices.shared.check(account: nil)
         DownloadPolicy.reset()
         self.client = nil
         self.account = nil

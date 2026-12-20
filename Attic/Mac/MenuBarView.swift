@@ -22,11 +22,16 @@ struct MenuBarView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
+    private var updates = UpdateNotices.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let account = self.model.account, self.model.phase == .signedIn {
                 self.header(account)
+                if self.updates.appUpdate != nil || self.updates.serverUpdate != nil {
+                    Divider()
+                    UpdateRows()
+                }
                 if !self.model.sync.activity.isEmpty || !self.model.sync.transfers.isEmpty {
                     Divider()
                     self.recentActivity
@@ -190,6 +195,56 @@ struct MenuBarView: View {
         NSApp.activate()
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         Task { await self.model.signOut() }
+    }
+}
+
+/// New versions of Attic, in the menu bar panel: the app (download it) and, for admins,
+/// the server (install it from Server › Update on the web).
+struct UpdateRows: View {
+    private var updates = UpdateNotices.shared
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let app = self.updates.appUpdate {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "arrow.down.app")
+                        .foregroundStyle(.tint)
+                        .frame(width: 16)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Attic \(app.version) is available")
+                        if case let .failed(message) = self.updates.download {
+                            Text("Couldn't download it: \(message)").font(.caption).foregroundStyle(.red)
+                        } else {
+                            Text("You have \(UpdateNotices.appVersion).").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer()
+                    if self.updates.download == .downloading {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Button(app.macDownload == nil ? "View…" : "Update…") {
+                            Task { await self.updates.updateApp() }
+                        }
+                        .help(app.macDownload == nil ? "Open the release on GitHub" : "Download the new version and open it")
+                    }
+                }
+            }
+            if let server = self.updates.serverUpdate {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "server.rack")
+                        .foregroundStyle(.tint)
+                        .frame(width: 16)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Your server can update to \(server.version)")
+                        Text("Install it from Attic on the web.").font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Open…") { self.updates.openServerUpdatePage() }
+                        .help("Open Server › Update in your browser")
+                }
+            }
+        }
+        .padding(14)
     }
 }
 

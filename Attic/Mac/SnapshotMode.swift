@@ -41,6 +41,7 @@
             await self.render("mac-welcome-finder", WelcomeView(step: .finder), model: signedOut, into: folder)
             await self.render("mac-menubar-signedout", MenuBarView(), model: signedOut, into: folder)
             await self.renderTransfers(into: folder)
+            await self.renderUpdates(into: folder)
 
             // Signed in, as the dev server's owner.
             guard let (client, account) = await self.signIn() else {
@@ -96,6 +97,21 @@
             await self.render("mac-menubar-transfers", MenuBarView(), model: PreviewData.model, into: folder, settle: 2)
             writer.cancel()
             try? FileManager.default.removeItem(at: url)
+        }
+
+        /// A new app release with a Mac download, and a server update for the admin.
+        private static func renderUpdates(into folder: URL) async {
+            let updates = UpdateNotices.shared
+            let release = URL(string: "https://github.com/anthonycastelli/attic-app/releases/tag/v0.3.0")!
+            updates.showForSnapshot(
+                app: AppRelease(version: "0.3.0", url: release, assets: [
+                    .init(name: "Attic-0.3.0.dmg", downloadURL: release, size: 24_000_000),
+                ]),
+                server: ServerRelease(version: "0.3.0"),
+                page: URL(string: "http://intersect.local:8080/server/update"),
+            )
+            await self.render("mac-menubar-updates", MenuBarView(), model: PreviewData.model, into: folder)
+            updates.showForSnapshot(app: nil, server: nil, page: nil)
         }
 
         /// Signs in for this run only: the tokens stay in memory.

@@ -154,7 +154,11 @@ final class ActivityAlerts: NSObject, UNUserNotificationCenterDelegate {
                         task.setTaskCompleted(success: true)
                         return
                     }
-                    let check = Task { await ActivityAlerts.shared.check(client, post: true) }
+                    let check = Task {
+                        await ActivityAlerts.shared.check(client, post: true)
+                        // New versions of Attic are news too; GitHub is asked at most every six hours.
+                        await UpdateNotices.shared.check(account: await client.account)
+                    }
                     task.expirationHandler = { check.cancel() }
                     await check.value
                     Self.scheduleBackground()
@@ -181,6 +185,12 @@ final class ActivityAlerts: NSObject, UNUserNotificationCenterDelegate {
     }
 
     nonisolated func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        // Update notices share this delegate: there's one per app.
+        if response.notification.request.content.categoryIdentifier == UpdateNotices.category {
+            nonisolated(unsafe) let userInfo = response.notification.request.content.userInfo
+            await UpdateNotices.shared.open(userInfo)
+            return
+        }
         guard response.notification.request.content.categoryIdentifier == Self.category else { return }
         await MainActor.run {
             #if os(macOS)
