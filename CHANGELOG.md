@@ -9,6 +9,8 @@ Releasing renames Unreleased to the version and date and sets `MARKETING_VERSION
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-12-20
+
 ### Added
 
 - Attic says when a new version is out, with one notification per version. On the Mac it's in the menu bar panel, and Update downloads the new version from GitHub and opens it. On iPhone and iPad it's at the top of Account, and opens TestFlight or the release page. Admins also hear when their server has an update, with a link to Server › Update in Attic on the web (needs a server that reports it).
@@ -147,7 +149,8 @@ iPad it's a file browser with Files app support, sharing, activity and account t
   Finder's preview. It used to fail with "Unable to Remove Download"; the file is now freed as
   soon as it's closed.
 
-[Unreleased]: https://github.com/anthonycastelli/attic-app/compare/v0.2.4...HEAD
+[Unreleased]: https://github.com/anthonycastelli/attic-app/compare/v0.2.5...HEAD
+[0.2.5]: https://github.com/anthonycastelli/attic-app/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/anthonycastelli/attic-app/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/anthonycastelli/attic-app/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/anthonycastelli/attic-app/compare/v0.2.1...v0.2.2
