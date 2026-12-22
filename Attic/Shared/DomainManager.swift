@@ -47,6 +47,14 @@ final class DomainManager: Sendable {
         try? await manager.signalEnumerator(for: .workingSet)
     }
 
+    /// Tells the system the server answers again, so transfers that failed while it didn't
+    /// start now rather than after the system's own, growing wait.
+    func serverIsReachable() async {
+        guard let manager = NSFileProviderManager(for: self.domain) else { return }
+        try? await manager.signalErrorResolved(NSFileProviderError(.serverUnreachable))
+        await self.signalChanges()
+    }
+
     /// The folder Finder shows for Attic, for "Open Folder".
     func rootURL() async -> URL? {
         guard let manager = NSFileProviderManager(for: self.domain) else { return nil }

@@ -98,6 +98,19 @@ struct AtticKitTests {
         // Then turned it off.
         await connection.adopt(info(nil))
         #expect(store.load()?.remoteURL == nil)
+        // An address the server doesn't know about stays while it's the one answering.
+        let own = URL(string: "https://files.example.com")!
+        await connection.adopt(info(nil), over: .away(own))
+        #expect(store.load()?.remoteURL == own)
+        // Saving the person's details keeps an address another process saved meanwhile.
+        var other = try #require(store.load())
+        other.remoteURL = URL(string: "https://new.example.com")
+        try store.save(other)
+        var user = other.user
+        user.displayName = "Renamed"
+        await connection.setUser(user)
+        #expect(store.load()?.remoteURL == other.remoteURL)
+        #expect(store.load()?.user.displayName == "Renamed")
     }
 
     @Test func apiErrorsDecodeIntoTheirCodes() {

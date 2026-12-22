@@ -78,7 +78,7 @@ struct AdminSettings: View {
                 .foregroundStyle(.secondary)
         }
         Section {
-            if let url = (self.model.account?.homeWebURL ?? self.model.account?.lanURL)?.appending(path: "admin") {
+            if let url = self.model.account?.webURL?.appending(path: "server") {
                 Link(destination: url) {
                     Label("Open the Admin Console", systemImage: "safari")
                 }

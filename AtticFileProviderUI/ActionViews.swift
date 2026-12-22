@@ -281,6 +281,8 @@ struct ShareWithView: View {
 struct FileInfoView: View {
     let client: AtticClient
     let itemID: UUID
+    /// Opens a web page; on iPhone only the extension's controller can.
+    let onOpen: (URL) -> Void
     let onDone: () -> Void
 
     @State private var item: ItemDTO?
@@ -319,11 +321,7 @@ struct FileInfoView: View {
             HStack {
                 Button("View on Attic") {
                     Task {
-                        if let url = await self.client.webURL(for: self.itemID) {
-                            #if os(macOS)
-                                NSWorkspace.shared.open(url)
-                            #endif
-                        }
+                        if let url = await self.client.webURL(for: self.itemID) { self.onOpen(url) }
                     }
                 }
                 Spacer()
@@ -412,7 +410,7 @@ struct VersionHistoryView: View {
     }
 
     #Preview("File info") {
-        FileInfoView(client: SampleData.client, itemID: SampleData.rootChildren[3].id, onDone: {})
+        FileInfoView(client: SampleData.client, itemID: SampleData.rootChildren[3].id, onOpen: { _ in }, onDone: {})
     }
 
     #Preview("Version history") {

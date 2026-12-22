@@ -9,7 +9,7 @@ import SwiftUI
 /// when each photo was taken ("2026-12-14 09.30.12.heic"), the way Dropbox does. It runs
 /// while the app is open, when the library changes, and in background processing time
 /// iOS grants. Each photo is uploaded once: the ones done are remembered by their library
-/// ID, per server.
+/// ID, per account.
 @MainActor
 @Observable
 final class CameraUploads: NSObject {
@@ -38,6 +38,10 @@ final class CameraUploads: NSObject {
     @ObservationIgnored @AppStorage("cameraUploads.videos") var includesVideos = true
     @ObservationIgnored @AppStorage("cameraUploads.cellular") var usesCellular = false
 
+    /// The account Camera Uploads was turned on for. Someone else signing in on this device
+    /// has to turn it on themselves before photos go to theirs.
+    @ObservationIgnored @AppStorage("cameraUploads.userID") private var ownerID = ""
+
     private var running: Task<Void, Never>?
     /// The app's client, for passes the photo library starts.
     private var client: AtticClient?
@@ -48,7 +52,11 @@ final class CameraUploads: NSObject {
     override init() {
         super.init()
         self.path.pathUpdateHandler = { path in
-            Task { @MainActor in CameraUploads.shared.isExpensive = path.isExpensive || path.isConstrained }
+            Task { @MainActor in
+                let uploads = CameraUploads.shared
+                uploads.isExpensive = path.isExpensive || path.isConstrained
+                if !uploads.isExpensive, uploads.status == .waitingForWiFi { uploads.backUp(client: nil) }
+            }
         }
         self.path.start(queue: .global(qos: .utility))
         self.lastBackup = UserDefaults.standard.object(forKey: "cameraUploads.lastBackup") as? Date
@@ -67,6 +75,7 @@ final class CameraUploads: NSObject {
             self.status = .needsAccess
             return
         }
+        self.ownerID = client?.store.load()?.user.id.uuidString ?? ""
         self.isEnabled = true
         self.status = .idle
         self.startObserving()
@@ -79,6 +88,17 @@ final class CameraUploads: NSObject {
         self.running = nil
         self.status = .off
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.taskIdentifier)
+    }
+
+    /// Stops for a sign-out. The setting stays, for the same person signing in again.
+    func signedOut() {
+        self.running?.cancel()
+        self.client = nil
+        self.status = self.isEnabled ? .idle : .off
+    }
+
+    func signedIn(as userID: UUID) {
+        if self.isEnabled, !self.ownerID.isEmpty, self.ownerID != userID.uuidString { self.disable() }
     }
 
     private func startObserving() {
@@ -142,8 +162,14 @@ final class CameraUploads: NSObject {
             return
         }
         guard let account = client.store.load(), let root = account.rootItemID else { return }
+        let userID = account.user.id
+        guard self.ownerID.isEmpty || self.ownerID == userID.uuidString else {
+            self.disable()
+            return
+        }
+        self.ownerID = userID.uuidString
         self.status = .scanning
-        var done = UploadedAssets.load(serverID: account.serverID)
+        var done = UploadedAssets.load(serverID: account.serverID, userID: userID)
         let pending = self.pendingAssets(excluding: done.ids)
         self.remaining = pending.count
         self.uploadedCount = done.ids.count
@@ -291,20 +317,25 @@ extension CameraUploads: PHPhotoLibraryChangeObserver {
     }
 }
 
-/// The library IDs of photos already uploaded to one server.
+/// The library IDs of photos already uploaded to one account.
 struct UploadedAssets {
     var serverID: UUID
+    var userID: UUID
     var ids: Set<String>
     private var unsaved = 0
 
-    static func file(serverID: UUID) -> URL {
-        URL.applicationSupportDirectory.appending(path: "camera-uploads-\(serverID.uuidString).json")
+    static func file(serverID: UUID, userID: UUID) -> URL {
+        URL.applicationSupportDirectory.appending(path: "camera-uploads-\(serverID.uuidString)-\(userID.uuidString).json")
     }
 
-    static func load(serverID: UUID) -> UploadedAssets {
-        let ids = (try? Data(contentsOf: self.file(serverID: serverID)))
+    static func load(serverID: UUID, userID: UUID) -> UploadedAssets {
+        let file = self.file(serverID: serverID, userID: userID)
+        // 0.2.5 and earlier kept one list per server: it's whoever's signed in now.
+        let old = URL.applicationSupportDirectory.appending(path: "camera-uploads-\(serverID.uuidString).json")
+        if !FileManager.default.fileExists(atPath: file.path) { try? FileManager.default.moveItem(at: old, to: file) }
+        let ids = (try? Data(contentsOf: file))
             .flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? []
-        return UploadedAssets(serverID: serverID, ids: Set(ids))
+        return UploadedAssets(serverID: serverID, userID: userID, ids: Set(ids))
     }
 
     mutating func insert(_ id: String) {
@@ -317,7 +348,7 @@ struct UploadedAssets {
         guard self.unsaved > 0 else { return }
         try? FileManager.default.createDirectory(at: URL.applicationSupportDirectory, withIntermediateDirectories: true)
         if let data = try? JSONEncoder().encode(Array(self.ids)) {
-            try? data.write(to: Self.file(serverID: self.serverID), options: .atomic)
+            try? data.write(to: Self.file(serverID: self.serverID, userID: self.userID), options: .atomic)
         }
         self.unsaved = 0
     }

@@ -64,6 +64,7 @@ final class AppModel {
                 // Probing re-reads the server's addresses; show the ones it reports now.
                 self.account = await connection.account
                 self.differentServerHost = await connection.differentServerHost
+                if route != .offline { await self.domains.serverIsReachable() }
             }
         }
         let listener = ChangeListener(client: client, domains: self.domains, onChanges: {
@@ -143,6 +144,9 @@ final class AppModel {
         // The next account may not be an admin: forget the server's update.
         await UpdateNotices.shared.check(account: nil)
         DownloadPolicy.reset()
+        #if os(iOS)
+            CameraUploads.shared.signedOut()
+        #endif
         self.client = nil
         self.account = nil
         self.phase = .signedOut
@@ -155,6 +159,9 @@ final class AppModel {
         self.signedOutReason = nil
         self.client = client
         self.account = await client.account
+        #if os(iOS)
+            if let account { CameraUploads.shared.signedIn(as: account.user.id) }
+        #endif
         self.phase = .signedIn
         self.start()
     }

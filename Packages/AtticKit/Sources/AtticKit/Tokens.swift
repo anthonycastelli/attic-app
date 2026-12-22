@@ -68,12 +68,15 @@ actor Tokens {
     }
 
     /// Runs `body` holding an exclusive `flock` on a file, without blocking a thread
-    /// while waiting for another process.
+    /// while waiting for another process. Gives up after a minute, as if offline, so one
+    /// that was suspended holding the lock can't hang this one for good.
     static func withProcessLock<T: Sendable>(_ url: URL, _ body: @Sendable () async throws -> T) async throws -> T {
         let fd = open(url.path, O_CREAT | O_RDWR, 0o600)
         guard fd >= 0 else { return try await body() }
         defer { close(fd) }
+        let deadline = ContinuousClock.now + .seconds(60)
         while flock(fd, LOCK_EX | LOCK_NB) != 0 {
+            guard ContinuousClock.now < deadline else { throw AtticClientError.offline }
             try await Task.sleep(for: .milliseconds(50))
         }
         defer { flock(fd, LOCK_UN) }

@@ -247,7 +247,7 @@
     "Files" : {},
     "Files and folders" : {},
     "Files deleted since then come back, files edited go back to how they were, and files added since go to the trash. Today's versions are kept, so you can undo it. Renames and moves stay as they are." : {},
-    "Files syncs straight from your server at home. iOS asks once; without it, Files can't reach the server at home." : {},
+    "Files syncs straight from your server at home. iOS asks once; without it, Files can only use your public address, if you have one." : {},
     "Files take no space until you open them. The system frees space on its own when needed." : {},
     "Files you and others change show up here." : {},
     "Files you haven't opened stay on your server. Attic leaves the Files app on this %@." : {},

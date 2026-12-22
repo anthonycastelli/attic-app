@@ -30,16 +30,25 @@ extension FileProviderExtension {
                     throw NSFileProviderError(.noSuchItem)
                 }
                 let created: ItemDTO
-                if template.contentType == .folder {
+                // Packages (.rtfd, .xcodeproj, .app) arrive as folders too, with no content.
+                let isFolder = (template.contentType ?? nil)?.conforms(to: .directory) == true
+                if isFolder {
                     created = try await self.createFolder(named: name, in: parent, client: client, mayExist: options.contains(.mayAlreadyExist))
                 } else if template.contentType == .symbolicLink {
                     // Links point at paths on one Mac; they'd be broken anywhere else.
                     throw NSFileProviderError(.excludedFromSync)
                 } else {
-                    guard let url else { throw NSFileProviderError(.noSuchItem) }
+                    guard let url else {
+                        // The system is importing what's on disk again, and this file was never
+                        // downloaded: it's the server's item of that name, or nothing.
+                        guard options.contains(.mayAlreadyExist) else { throw NSFileProviderError(.cannotSynchronize) }
+                        let existing = try await client.child(named: name, in: parent)
+                        completionHandler(existing.map { FileProviderItem($0, identifiers: self.identifiers) }, [], false, nil)
+                        return
+                    }
                     created = try await self.uploadNew(url, named: name, in: parent, client: client, progress: progress)
                 }
-                ActivityLog.record(template.contentType == .folder ? .created : .uploaded, name: created.name)
+                ActivityLog.record(isFolder ? .created : .uploaded, name: created.name)
                 completionHandler(FileProviderItem(created, identifiers: self.identifiers), [], false, nil)
             } catch {
                 completionHandler(nil, [], false, ProviderError.map(error))
@@ -52,7 +61,7 @@ extension FileProviderExtension {
             return try await client.createFolder(named: name, in: parent)
         } catch let error as AtticClientError where error.code == .nameTaken {
             // The same folder made on two devices is one folder.
-            if let existing = try await self.child(named: name, in: parent, client: client), existing.kind == .folder {
+            if let existing = try await client.child(named: name, in: parent), existing.kind == .folder {
                 return existing
             }
             guard !mayExist else { throw error }
@@ -81,16 +90,6 @@ extension FileProviderExtension {
         }
     }
 
-    func child(named name: String, in parent: UUID, client: AtticClient) async throws -> ItemDTO? {
-        var cursor: String?
-        repeat {
-            let page = try await client.children(of: parent, cursor: cursor)
-            if let match = page.items.first(where: { $0.name == name }) { return match }
-            cursor = page.nextCursor
-        } while cursor != nil
-        return nil
-    }
-
     func modifyItem(
         _ item: NSFileProviderItem,
         baseVersion: NSFileProviderItemVersion,
@@ -110,9 +109,10 @@ extension FileProviderExtension {
                 let client = try self.requireClient()
                 guard let id = self.identifiers.id(for: item.itemIdentifier) else { throw NSFileProviderError(.noSuchItem) }
                 var current: ItemDTO?
+                var isConflict = false
 
                 if changedFields.contains(.contents), let url {
-                    current = try await TransferMonitor.shared.track(.upload, name: item.filename, totalBytes: Self.size(of: url), progress: progress) { _ in
+                    let edit = try await TransferMonitor.shared.track(.upload, name: item.filename, totalBytes: Self.size(of: url), progress: progress) { _ in
                         try await self.uploadEdit(
                             url,
                             of: id,
@@ -122,6 +122,8 @@ extension FileProviderExtension {
                             progress: progress,
                         )
                     }
+                    current = edit.item
+                    isConflict = edit.isConflict
                 }
 
                 if !changedFields.isDisjoint(with: [.filename, .parentItemIdentifier]), id != self.identifiers.rootID {
@@ -141,7 +143,9 @@ extension FileProviderExtension {
                 let result: ItemDTO
                 if let current { result = current } else { result = try await client.item(id) }
                 // Dates, tags and the like stay local; everything asked for is handled.
-                completionHandler(FileProviderItem(result, identifiers: self.identifiers), [], false, nil)
+                // After a conflict the file on disk is still this device's edit, now safe in
+                // the copy: fetch the server's content, or the next save would replace it.
+                completionHandler(FileProviderItem(result, identifiers: self.identifiers), [], isConflict, nil)
             } catch {
                 completionHandler(nil, [], false, ProviderError.map(error))
             }
@@ -151,12 +155,12 @@ extension FileProviderExtension {
     /// Uploads an edit. If the file changed on the server since this device's version,
     /// the edit becomes a conflicted copy beside it and the server's version stays.
     private func uploadEdit(_ url: URL, of id: UUID, name: String, base: Int64?, client: AtticClient, progress: Progress)
-        async throws -> ItemDTO
+        async throws -> (item: ItemDTO, isConflict: Bool)
     {
         do {
             let item = try await client.upload(url, replacing: id, baseContentVersion: base, progress: progress)
             ActivityLog.record(.uploaded, name: item.name)
-            return item
+            return (item, false)
         } catch let AtticClientError.api(.versionConflict, _, serverItem, _) {
             let server: ItemDTO
             if let serverItem { server = serverItem } else { server = try await client.item(id) }
@@ -165,7 +169,7 @@ extension FileProviderExtension {
                 _ = try await client.upload(url, parentID: parent, name: copy, progress: progress)
                 ActivityLog.record(.conflict, name: copy)
             }
-            return server
+            return (server, true)
         }
     }
 

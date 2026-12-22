@@ -58,7 +58,7 @@ struct PhoneSetupView: View {
                 } header: {
                     Text("On this \(DeviceName.current)")
                 } footer: {
-                    Text("Files syncs straight from your server at home. iOS asks once; without it, Files can't reach the server at home.")
+                    Text("Files syncs straight from your server at home. iOS asks once; without it, Files can only use your public address, if you have one.")
                 }
                 if let account = self.model.account {
                     Section {

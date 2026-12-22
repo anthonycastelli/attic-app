@@ -73,14 +73,24 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension, 
                     async let content = client.download(id, progress: progress)
                     var dto = try await client.item(id)
                     TransferMonitor.shared.update(transfer, name: dto.name, totalBytes: dto.size)
-                    let (downloaded, version) = try await content
-                    // Move out of URLSession's folder before it's cleaned up.
-                    let destination = try self.temporaryURL()
-                    try FileManager.default.moveItem(at: downloaded, to: destination)
-                    if let version, version != dto.contentVersion {
+                    var (downloaded, version) = try await content
+                    if let got = version, got != dto.contentVersion {
                         // Changed between the two requests: describe what was downloaded.
                         dto = try await client.item(id)
                     }
+                    // And if the details have moved on past it, download again. Old content
+                    // labelled as the new version would let the next save undo that change.
+                    var attempts = 0
+                    while let got = version, got != dto.contentVersion {
+                        attempts += 1
+                        guard attempts <= 3 else { throw NSFileProviderError(.serverUnreachable) }
+                        try? FileManager.default.removeItem(at: downloaded)
+                        (downloaded, version) = try await client.download(id, progress: progress)
+                        dto = try await client.item(id)
+                    }
+                    // Move out of URLSession's folder before it's cleaned up.
+                    let destination = try self.temporaryURL()
+                    try FileManager.default.moveItem(at: downloaded, to: destination)
                     return (destination, dto)
                 }
                 ActivityLog.record(.downloaded, name: dto.name)

@@ -63,7 +63,9 @@ final class ActionViewController: FPUIActionExtensionViewController {
         case .shareWith:
             self.show(ShareWithView(client: client, itemID: id) { [weak self] in self?.finish() })
         case .fileInfo:
-            self.show(FileInfoView(client: client, itemID: id) { [weak self] in self?.finish() })
+            self.show(FileInfoView(client: client, itemID: id, onOpen: { [weak self] url in
+                if let self { Pasteboard.open(url, from: self) }
+            }, onDone: { [weak self] in self?.finish() }))
         case .versionHistory:
             self.show(VersionHistoryView(client: client, itemID: id) { [weak self] in self?.finish() })
         case .copyLink, .keepDownloaded, .removeDownload:

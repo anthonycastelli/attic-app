@@ -260,7 +260,19 @@ public final class AtticClient: Sendable {
         return .invalidResponse(status: status)
     }
 
+    /// Refreshes over the current route, and once more over a fresh one if that address
+    /// stopped answering (the device left home since it was picked). The server still takes
+    /// the previous token when its answer was lost, so asking again is safe.
     private func refresh(_ token: String) async throws -> TokenResponse {
+        do {
+            return try await self.refreshOnce(token)
+        } catch let error as URLError where error.code != .cancelled {
+            await self.connection.invalidate()
+            return try await self.refreshOnce(token)
+        }
+    }
+
+    private func refreshOnce(_ token: String) async throws -> TokenResponse {
         let base = try await self.connection.baseURL()
         var request = URLRequest(url: base.appending(path: Endpoint.refresh))
         request.httpMethod = "POST"
@@ -269,10 +281,7 @@ public final class AtticClient: Sendable {
         let (data, response) = try await self.connection.session.data(for: request)
         do {
             let tokens = try Self.decode(TokenResponse.self, data: data, response: response)
-            var account = await self.connection.account
-            account.user = tokens.user
-            await self.connection.update(account)
-            try? self.store.save(account)
+            await self.connection.setUser(tokens.user)
             return tokens
         } catch let error as AtticClientError where error.code == .notAuthenticated {
             // Revoked from Account › Devices, or the account was turned off.
@@ -349,8 +358,10 @@ public final class AtticClient: Sendable {
         return try AtticJSON.makeDecoder().decode(T.self, from: data)
     }
 
-    func call<T: Decodable>(_ method: String, _ path: String, body: (some Encodable & Sendable)? = String?.none) async throws -> T {
-        let data = try await self.send(method, path, body: body)
+    func call<T: Decodable>(_ method: String, _ path: String, body: (some Encodable & Sendable)? = String?.none,
+                            timeout: TimeInterval? = nil) async throws -> T
+    {
+        let data = try await self.send(method, path, body: body, timeout: timeout)
         return try AtticJSON.makeDecoder().decode(T.self, from: data)
     }
 
@@ -358,21 +369,13 @@ public final class AtticClient: Sendable {
 
     public func serverInfo() async throws -> ServerInfo {
         let info = try await self.get(ServerInfo.self, Endpoint.serverInfo)
-        var account = await self.connection.account
-        account.update(with: info)
-        await self.connection.update(account)
-        try? self.store.save(account)
+        await self.connection.adopt(info, over: self.connection.currentRoute())
         return info
     }
 
     public func me() async throws -> UserDTO {
         let user = try await self.get(UserDTO.self, Endpoint.me)
-        var account = await self.connection.account
-        if account.user != user {
-            account.user = user
-            await self.connection.update(account)
-            try? self.store.save(account)
-        }
+        await self.connection.setUser(user)
         return user
     }
 
@@ -601,13 +604,64 @@ public final class AtticClient: Sendable {
             progress?.completedUnitCount += Int64(length)
         }
         do {
-            let item: ItemDTO = try await self.call("POST", Endpoint.commitUpload(session.id))
+            let item = try await self.commit(session.id, hash: hash, itemID: itemID, parentID: parentID, name: name)
             AppGroup.defaults.removeObject(forKey: resumeKey)
             return item
-        } catch let error as AtticClientError where error.code == .versionConflict || error.code == .hashMismatch {
+        } catch let error as AtticClientError where error.status.map({ (400..<500).contains($0) }) == true && error.code != .notAuthenticated {
+            // Refused for good: another try starts a new session.
             AppGroup.defaults.removeObject(forKey: resumeKey)
             throw error
         }
+    }
+
+    /// How long a commit may take: the server reads the whole file again to check it, and
+    /// sends nothing until it's done.
+    static let commitTimeout: TimeInterval = 600
+
+    /// Finishes an upload. The commit can succeed with its answer lost (a network change, or
+    /// Cloudflare giving up after 100 seconds), and asking again then looks like a conflict
+    /// with this very upload. So before believing one, it checks whether what's on the server
+    /// is already this content.
+    private func commit(_ session: UUID, hash: String, itemID: UUID?, parentID: UUID?, name: String?) async throws -> ItemDTO {
+        var attempt = 0
+        while true {
+            attempt += 1
+            do {
+                return try await self.call("POST", Endpoint.commitUpload(session), timeout: Self.commitTimeout)
+            } catch let error as AtticClientError {
+                if error.status == 504 || error.status == 524, attempt < 10 { continue }
+                let current: ItemDTO?
+                switch (error, error.code) {
+                case let (.api(_, _, item?, _), .versionConflict), let (.api(_, _, item?, _), .nameTaken):
+                    current = item
+                case (_, .versionConflict), (_, .nameTaken), (_, .notFound):
+                    if let itemID {
+                        current = try await self.item(itemID)
+                    } else if let parentID, let name {
+                        current = try await self.child(named: name, in: parentID)
+                    } else {
+                        current = nil
+                    }
+                default:
+                    throw error
+                }
+                if let current, current.kind == .file, current.contentHash == hash { return current }
+                // The session is gone but its destination isn't: worth another upload.
+                if error.code == .notFound { throw AtticClientError.invalidResponse(status: 404) }
+                throw error
+            }
+        }
+    }
+
+    /// The item with this name in a folder, if there is one.
+    public func child(named name: String, in parent: UUID) async throws -> ItemDTO? {
+        var cursor: String?
+        repeat {
+            let page = try await self.children(of: parent, cursor: cursor)
+            if let match = page.items.first(where: { $0.name == name }) { return match }
+            cursor = page.nextCursor
+        } while cursor != nil
+        return nil
     }
 
     static func sha256(of file: URL) throws -> String {

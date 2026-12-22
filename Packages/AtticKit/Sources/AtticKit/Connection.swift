@@ -130,6 +130,7 @@ public actor Connection {
             return route
         }
         if let probing { return await probing.value.route }
+        self.reloadSavedAddresses()
         let account = self.account
         let session = self.session
         let task = Task { await Self.probe(account: account, session: session) }
@@ -137,7 +138,7 @@ public actor Connection {
         let probe = await task.value
         self.probing = nil
         self.differentServerHost = probe.route == .offline ? probe.differentServerHost : nil
-        if let info = probe.info { self.adopt(info) }
+        if let info = probe.info { self.adopt(info, over: probe.route) }
         self.set(probe.route)
         return probe.route
     }
@@ -145,13 +146,34 @@ public actor Connection {
     /// Takes in the addresses the server reported while being probed. An admin may have
     /// turned remote access on, off or over to another address since sign-in; the device
     /// follows without signing in again. The route just found keeps working, so it stays.
-    func adopt(_ info: ServerInfo) {
+    ///
+    /// `route` is the one that just answered. A public address the server doesn't know about
+    /// (the owner's own tunnel, not entered in Server › Network) is kept while it works.
+    func adopt(_ info: ServerInfo, over route: Route? = nil) {
         var account = self.account
         account.update(with: info)
+        if account.remoteURL == nil, case let .away(url) = route { account.remoteURL = url }
         guard account != self.account else { return }
         self.account = account
         Self.applyTrust(for: account, to: self.trust)
         try? self.store?.save(account)
+    }
+
+    /// Picks up what another process saved: the app learns of a new public address first,
+    /// and an extension that has been running since before needs it once it's away from home.
+    private func reloadSavedAddresses() {
+        guard let saved = self.store?.load(), saved.serverID == self.account.serverID,
+              saved.deviceID == self.account.deviceID, saved != self.account else { return }
+        self.account = saved
+        Self.applyTrust(for: saved, to: self.trust)
+    }
+
+    /// Saves the person's latest details, on top of whatever addresses are saved now.
+    func setUser(_ user: UserDTO) {
+        self.reloadSavedAddresses()
+        guard self.account.user != user else { return }
+        self.account.user = user
+        try? self.store?.save(self.account)
     }
 
     private func set(_ route: Route) {

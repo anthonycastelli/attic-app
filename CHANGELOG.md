@@ -9,6 +9,27 @@ Releasing renames Unreleased to the version and date and sets `MARKETING_VERSION
 
 ## [Unreleased]
 
+### Fixed
+
+- Open the Admin Console opens your public address when you have one, so it works away from
+  home (needs server 0.2.9 or later).
+- After two people edited the same file, your next save could replace the other person's
+  version. Attic now fetches their version once your edit is safe in the conflicted copy.
+- A download that raced with someone else's change could be marked as the newer version, and
+  the next save would then undo that change.
+- Large uploads no longer end as a "conflicted copy" of themselves when the server takes a
+  while to check them, or when the network changes at the last moment.
+- Uploads and downloads that failed while the server was out of reach start again as soon as
+  it answers, instead of waiting on the system.
+- Leaving home no longer leaves Finder or Files offline for a few minutes, or until a restart
+  when remote access was turned on after the app started.
+- Signing in at a public address the server doesn't know about keeps working after sign-in.
+- Packages such as .rtfd documents and Xcode projects sync as folders instead of failing.
+- Camera Uploads keeps track per account: a second person signing in on the same iPhone
+  turns it on for themselves, and their photos aren't skipped as already backed up. It also
+  carries on when Wi-Fi comes back.
+- View on Attic in File Info opens on iPhone and iPad.
+
 ## [0.2.5] - 2026-12-20
 
 ### Added
