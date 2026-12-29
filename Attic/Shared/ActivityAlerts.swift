@@ -17,10 +17,10 @@ import UserNotifications
 final class ActivityAlerts: NSObject, UNUserNotificationCenterDelegate {
     static let shared = ActivityAlerts()
     nonisolated static let category = "com.anthony.Attic.activity"
-    /// The setting: on unless turned off. Without the system's permission nothing shows anyway.
-    nonisolated static let enabledKey = "activityAlerts"
     /// Each unread notification's id and the count last shown for it.
     private static let seenKey = "activityAlerts.seen"
+    /// Where a notification's userInfo says what kind it is.
+    private static let kindKey = "kind"
     /// The most shown one by one; a bigger batch becomes one "N new" notification.
     private static let maxSeparate = 4
 
@@ -31,12 +31,9 @@ final class ActivityAlerts: NSObject, UNUserNotificationCenterDelegate {
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var webActivityURL: URL?
 
-    static var isEnabled: Bool {
-        UserDefaults.standard.object(forKey: Self.enabledKey) as? Bool ?? true
-    }
-
     /// Call at launch, before it finishes, so opening a notification reaches Attic.
     func install() {
+        NotificationSettings.migrate()
         UNUserNotificationCenter.current().delegate = self
     }
 
@@ -59,20 +56,23 @@ final class ActivityAlerts: NSObject, UNUserNotificationCenterDelegate {
         let stored = UserDefaults.standard.dictionary(forKey: Self.seenKey) as? [String: Int]
         let digest = ActivityDigest(page, stored: stored)
         UserDefaults.standard.set(digest.seen, forKey: Self.seenKey)
-        let (fresh, read) = (digest.fresh, digest.read)
+        // Types that are off were still remembered above, so turning one on later doesn't
+        // announce old news.
+        let fresh = digest.fresh.filter { NotificationSettings.shows($0.kind) }
+        let read = digest.read
 
         let center = UNUserNotificationCenter.current()
         // Read on another device or the web: take it out of Notification Center here too.
         center.removeDeliveredNotifications(withIdentifiers: read)
         #if os(iOS)
-            try? await center.setBadgeCount(Self.isEnabled ? page.unreadCount : 0)
+            try? await center.setBadgeCount(NotificationSettings.badgeCount(page))
         #endif
-        guard post, Self.isEnabled, !fresh.isEmpty else { return }
+        guard post, !fresh.isEmpty else { return }
         if fresh.count > Self.maxSeparate {
             let content = UNMutableNotificationContent()
             content.body = String(localized: "\(fresh.count) new in Activity, from \(Self.names(fresh)).")
             content.categoryIdentifier = Self.category
-            content.sound = .default
+            if NotificationSettings.playsSound(for: fresh.map(\.kind)) { content.sound = .default }
             try? await center.add(UNNotificationRequest(identifier: "\(Self.category).summary", content: content, trigger: nil))
             return
         }
@@ -81,9 +81,10 @@ final class ActivityAlerts: NSObject, UNUserNotificationCenterDelegate {
             let content = UNMutableNotificationContent()
             content.body = note.text
             content.categoryIdentifier = Self.category
+            content.userInfo = [Self.kindKey: note.kind.rawValue]
             if let item = note.itemID { content.threadIdentifier = item.uuidString }
             // A mention or a file sent to you is for you; the rest arrive quietly.
-            if note.kind == .mention || note.kind == .fileRequest { content.sound = .default }
+            if NotificationSettings.playsSound(for: [note.kind]) { content.sound = .default }
             // The same id replaces an earlier one when a burst grows.
             try? await center.add(UNNotificationRequest(identifier: note.id.uuidString, content: content, trigger: nil))
         }
@@ -98,6 +99,23 @@ final class ActivityAlerts: NSObject, UNUserNotificationCenterDelegate {
             .map(\.request.identifier))
         #if os(iOS)
             try? await center.setBadgeCount(0)
+        #endif
+    }
+
+    /// A type was turned on or off in Settings: takes the ones now off out of Notification
+    /// Center, and brings the badge in line.
+    func settingsChanged(_ client: AtticClient?) async {
+        let center = UNUserNotificationCenter.current()
+        let delivered = await center.deliveredNotifications()
+        center.removeDeliveredNotifications(withIdentifiers: delivered.map(\.request).filter { request in
+            guard request.content.categoryIdentifier == Self.category,
+                  let kind = request.content.userInfo[Self.kindKey] as? String else { return false }
+            return !NotificationSettings.shows(.init(rawValue: kind))
+        }.map(\.identifier))
+        #if os(iOS)
+            guard let client, await client.account.supports(.notifications),
+                  let page = try? await client.notifications() else { return }
+            try? await center.setBadgeCount(NotificationSettings.badgeCount(page))
         #endif
     }
 
@@ -150,7 +168,7 @@ final class ActivityAlerts: NSObject, UNUserNotificationCenterDelegate {
                 // The task object is only touched on the main queue, where iOS hands it over.
                 nonisolated(unsafe) let task = task
                 Task { @MainActor in
-                    guard Self.isEnabled, let client = AtticClient.restore() else {
+                    guard Self.checksInBackground, let client = AtticClient.restore() else {
                         task.setTaskCompleted(success: true)
                         return
                     }
@@ -167,9 +185,14 @@ final class ActivityAlerts: NSObject, UNUserNotificationCenterDelegate {
             }
         }
 
+        /// Update notices are found by the same background check.
+        private static var checksInBackground: Bool {
+            NotificationSettings.showsActivity() || NotificationType.updates.isOn()
+        }
+
         /// Asks iOS to wake Attic to check again; iOS decides when, often hours apart.
         static func scheduleBackground() {
-            guard Self.isEnabled else { return }
+            guard Self.checksInBackground else { return }
             let request = BGAppRefreshTaskRequest(identifier: Self.taskIdentifier)
             request.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
             try? BGTaskScheduler.shared.submit(request)

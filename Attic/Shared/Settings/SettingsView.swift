@@ -23,6 +23,7 @@ struct SettingsView: View {
                 switch category {
                 case .general: GeneralSettings()
                 case .account: AccountSettings()
+                case .notifications: NotificationsPane()
                 case .finder: FinderActionSettings()
                 case .sync: SyncSettings()
                 case .network: NetworkSettings()
@@ -64,7 +65,6 @@ struct GeneralSettings: View {
             } footer: {
                 Text("With the menu bar icon hidden, open Attic from Applications to see Settings.")
             }
-            ActivityAlertsSection()
         #endif
         Section {
             SettingsVersionFooter()

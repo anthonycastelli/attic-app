@@ -9,6 +9,17 @@ Releasing renames Unreleased to the version and date and sets `MARKETING_VERSION
 
 ## [Unreleased]
 
+### Added
+
+- Notifications has its own section in Settings (in Account on iPhone and iPad), with a switch
+  for each type: comments, mentions, files added to shared folders, files sent to your
+  requests, copied links and Attic updates. Another switch turns their sounds off.
+
+### Changed
+
+- Several notifications arriving at once make a sound only when one is a mention or a file
+  sent to your request.
+
 ### Fixed
 
 - Open the Admin Console opens your public address when you have one, so it works away from

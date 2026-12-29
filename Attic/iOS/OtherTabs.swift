@@ -374,7 +374,13 @@ struct AccountTab: View {
                         Text("Browse and save to Attic from any app, under Locations in Files.")
                     }
                     CameraUploadsSection()
-                    if account.supports(.notifications) { ActivityAlertsSection() }
+                    Section {
+                        NavigationLink {
+                            Form { NotificationsPane() }.navigationTitle("Notifications")
+                        } label: {
+                            Label("Notifications", systemImage: "bell.badge")
+                        }
+                    }
                     LinkExpirySection()
                     if account.user.role.isAdmin {
                         Section {

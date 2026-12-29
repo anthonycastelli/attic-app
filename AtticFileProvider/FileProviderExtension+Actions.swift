@@ -48,7 +48,7 @@ extension FileProviderExtension: NSFileProviderCustomAction {
         }
     }
 
-    /// Copy Attic Link: the links go on the clipboard and a notification says so, showing them.
+    /// Copy Attic Link: the links go on the clipboard and a notification, unless turned off, shows them.
     private func copyLinks(for ids: [UUID], client: AtticClient) async throws {
         // One at a time: a selection is a handful of items, and order matters.
         var links: [ShareLinkDTO] = []
@@ -67,6 +67,7 @@ extension FileProviderExtension: NSFileProviderCustomAction {
     }
 
     private static func notifyCopied(_ links: [ShareLinkDTO]) async {
+        guard NotificationType.linkCopied.isOn() else { return }
         let content = UNMutableNotificationContent()
         content.title = links.count == 1
             ? String(localized: "Link copied")

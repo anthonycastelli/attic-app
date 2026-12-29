@@ -135,6 +135,7 @@ final class UpdateNotices {
 
     /// One notification per version, posted once the system allows notifications.
     private func announce(key: String, title: String, body: String, url: URL) async {
+        guard NotificationType.updates.isOn() else { return }
         var notified = UserDefaults.standard.stringArray(forKey: Self.notifiedKey) ?? []
         guard !notified.contains(key) else { return }
         let center = UNUserNotificationCenter.current()

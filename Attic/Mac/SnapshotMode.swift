@@ -55,6 +55,7 @@
                     switch category {
                     case .general: GeneralSettings()
                     case .account: AccountSettings()
+                    case .notifications: NotificationsPane()
                     case .finder: FinderActionSettings()
                     case .sync: SyncSettings()
                     case .network: NetworkSettings()
@@ -127,10 +128,11 @@
                   let tokens = try? AtticJSON.makeDecoder().decode(TokenResponse.self, from: data),
                   let info = try? await AtticClient.probe(self.server).info
             else { return nil }
-            let account = ServerAccount(
+            var account = ServerAccount(
                 serverID: info.serverID, serverName: info.name, lanURL: self.server, remoteURL: nil,
                 certificatePin: nil, deviceID: tokens.deviceID, user: tokens.user, homeWebURL: self.server,
             )
+            account.features = info.features
             let store = AccountStore(directory: FileManager.default.temporaryDirectory)
             return (AtticClient(account: account, store: store, initialTokens: tokens), account)
         }

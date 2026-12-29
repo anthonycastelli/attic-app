@@ -103,7 +103,7 @@ struct PhoneSetupView: View {
         if self.showInFiles, self.network.state == .unknown {
             LocalNetworkAccess.triggerAlert()
         }
-        UserDefaults.standard.set(self.notifications, forKey: ActivityAlerts.enabledKey)
+        NotificationSettings.setShowsActivity(self.notifications)
         if self.notifications {
             _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])
         }
