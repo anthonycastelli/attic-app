@@ -9,6 +9,8 @@ Releasing renames Unreleased to the version and date and sets `MARKETING_VERSION
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-12-29
+
 ### Added
 
 - Notifications has its own section in Settings (in Account on iPhone and iPad), with a switch
@@ -191,7 +193,8 @@ iPad it's a file browser with Files app support, sharing, activity and account t
   Finder's preview. It used to fail with "Unable to Remove Download"; the file is now freed as
   soon as it's closed.
 
-[Unreleased]: https://github.com/anthonycastelli/attic-app/compare/v0.2.5...HEAD
+[Unreleased]: https://github.com/anthonycastelli/attic-app/compare/v0.2.6...HEAD
+[0.2.6]: https://github.com/anthonycastelli/attic-app/compare/v0.2.5...v0.2.6
 [0.2.5]: https://github.com/anthonycastelli/attic-app/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/anthonycastelli/attic-app/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/anthonycastelli/attic-app/compare/v0.2.2...v0.2.3
