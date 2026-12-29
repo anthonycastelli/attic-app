@@ -64,7 +64,10 @@ final class AppModel {
                 // Probing re-reads the server's addresses; show the ones it reports now.
                 self.account = await connection.account
                 self.differentServerHost = await connection.differentServerHost
-                if route != .offline { await self.domains.serverIsReachable() }
+                if route != .offline {
+                    await self.domains.serverIsReachable()
+                    self.listener?.reconnect()
+                }
             }
         }
         let listener = ChangeListener(client: client, domains: self.domains, onChanges: {

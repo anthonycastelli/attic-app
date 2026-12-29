@@ -11,6 +11,7 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension, 
     let client: AtticClient?
     let identifiers: Identifiers
     let serverID: UUID
+    private let liveUpdates: LiveUpdates?
 
     required init(domain: NSFileProviderDomain) {
         self.domain = domain
@@ -18,10 +19,13 @@ final class FileProviderExtension: NSObject, NSFileProviderReplicatedExtension, 
         let account = AccountStore().load()
         self.identifiers = Identifiers(rootID: account?.rootItemID ?? UUID())
         self.serverID = account?.serverID ?? UUID()
+        self.liveUpdates = self.client.map { LiveUpdates(client: $0, domain: domain) }
         super.init()
     }
 
-    func invalidate() {}
+    func invalidate() {
+        self.liveUpdates?.stop()
+    }
 
     /// The signed-in client, or the error that sends Finder's "Sign in" banner.
     func requireClient() throws -> AtticClient {

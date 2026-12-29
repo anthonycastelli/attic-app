@@ -26,6 +26,9 @@ Releasing renames Unreleased to the version and date and sets `MARKETING_VERSION
 
 - Open the Admin Console opens your public address when you have one, so it works away from
   home (needs server 0.2.9 or later).
+- Files added on another device or by someone you share a folder with appear in Finder while
+  Attic isn't open, and right after your Mac wakes or changes networks instead of up to a
+  minute later.
 - Downloads show their progress in Finder and in Activity. They sat at zero until the file was
   done.
 - At home, Attic keeps using your home network. About a week after signing in, a routine
