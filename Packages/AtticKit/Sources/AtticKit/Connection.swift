@@ -63,7 +63,7 @@ public actor Connection {
 
     static func applyTrust(for account: ServerAccount, to trust: TrustDelegate) {
         if let host = account.lanURL?.host() {
-            trust.setPolicy(account.certificatePin.map { .pinned($0) } ?? .system, for: host)
+            trust.setPolicy(account.homeTrust, for: host)
         }
     }
 
@@ -138,8 +138,12 @@ public actor Connection {
         let probe = await task.value
         self.probing = nil
         self.differentServerHost = probe.route == .offline ? probe.differentServerHost : nil
+        let trusted = self.account.homeTrust
         if let info = probe.info { self.adopt(info, over: probe.route) }
         self.set(probe.route)
+        // Home may have been refused only for its certificate, which the server has just told
+        // us how to check: look for it again with the next request, not in five minutes.
+        if !probe.route.isHome, self.account.homeTrust != trusted { self.routeCheckedAt = .distantPast }
         return probe.route
     }
 

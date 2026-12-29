@@ -87,7 +87,7 @@ final class SignInModel {
         if probe.isPubliclyTrusted {
             return String(localized: "Certificate verified for \(self.serverHost)")
         }
-        if let pin = probe.info.lanCertificatePin ?? probe.observedPin {
+        if let pin = probe.info.lanRootCertificate.flatMap(CertificateTrust.pin(ofDER:)) ?? probe.info.lanCertificatePin ?? probe.observedPin {
             return String(localized: "Certificate \(CertificateTrust.displayFingerprint(pin)) for \(self.serverHost) · this device will remember it")
         }
         return nil

@@ -6,13 +6,17 @@ import Security
 ///
 /// Away from home the server sits behind Cloudflare or a real certificate, and the
 /// system's own checks apply. At home Caddy signs `attic.local` with its own CA; the app
-/// accepts that chain only when its root matches the pin it learned at sign-in.
+/// accepts a chain that leads to the root certificate the server shared. Caddy doesn't send
+/// that root, and replaces the intermediate below it every week, so a pin of what was sent
+/// (all that servers before 0.2.9 allow) stops matching within days.
 public struct CertificateTrust: Sendable {
     public enum Policy: Sendable, Equatable {
         /// The system decides.
         case system
         /// Accept a chain whose root (or any certificate) hashes to this pin.
         case pinned(String)
+        /// Accept a chain signed by this root certificate (DER).
+        case anchored(Data)
         /// First contact with a home server: accept, and report the root's pin so the
         /// person can see it and the app can remember it.
         case trustOnFirstUse
@@ -21,6 +25,11 @@ public struct CertificateTrust: Sendable {
     public static func pin(of certificate: SecCertificate) -> String {
         let der = SecCertificateCopyData(certificate) as Data
         return SHA256.hash(data: der).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// The pin of a certificate in DER form, or nil if it isn't one.
+    public static func pin(ofDER data: Data) -> String? {
+        SecCertificateCreateWithData(nil, data as CFData).map(self.pin(of:))
     }
 
     public static func chain(of trust: SecTrust) -> [SecCertificate] {
@@ -39,6 +48,12 @@ public struct CertificateTrust: Sendable {
         case let .pinned(pin):
             if SecTrustEvaluateWithError(trust, nil) { return true }
             return self.chain(of: trust).contains { self.pin(of: $0) == pin }
+        case let .anchored(root):
+            if SecTrustEvaluateWithError(trust, nil) { return true }
+            guard let certificate = SecCertificateCreateWithData(nil, root as CFData) else { return false }
+            SecTrustSetAnchorCertificates(trust, [certificate] as CFArray)
+            SecTrustSetAnchorCertificatesOnly(trust, true)
+            return SecTrustEvaluateWithError(trust, nil)
         case .trustOnFirstUse:
             return true
         }

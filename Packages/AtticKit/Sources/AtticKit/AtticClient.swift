@@ -195,8 +195,10 @@ public final class AtticClient: Sendable {
     private static func signIn(probe: ServerProbe, path: String, store: AccountStore, body: some Encodable) async throws -> AtticClient {
         let trust = TrustDelegate()
         let host = probe.url.host() ?? ""
-        let pin = probe.isPubliclyTrusted ? nil : (probe.info.lanCertificatePin ?? probe.observedPin)
-        trust.setPolicy(pin.map { .pinned($0) } ?? .system, for: host)
+        let root = probe.info.lanRootCertificate
+        let pin = probe.isPubliclyTrusted ? nil : (root.flatMap(CertificateTrust.pin(ofDER:)) ?? probe.info.lanCertificatePin ?? probe.observedPin)
+        let policy: CertificateTrust.Policy = probe.isPubliclyTrusted ? .system : (root.map { .anchored($0) } ?? pin.map { .pinned($0) } ?? .system)
+        trust.setPolicy(policy, for: host)
         let session = URLSession(configuration: .ephemeral, delegate: trust, delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
 
@@ -220,6 +222,7 @@ public final class AtticClient: Sendable {
             deviceID: tokens.deviceID,
             user: tokens.user,
             homeWebURL: info.lanURL,
+            rootCertificate: root,
         )
         try store.setRefreshToken(tokens.refreshToken)
         try store.save(account)
@@ -676,23 +679,27 @@ public final class AtticClient: Sendable {
 }
 
 /// Reports a download's bytes to a `Progress` the File Provider shows in Finder.
-final class DownloadProgress: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+///
+/// It watches the task's own counters: `URLSession.download(for:delegate:)` never calls
+/// `didWriteData`, so a delegate relying on that shows nothing until the file is done.
+final class DownloadProgress: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     let progress: Progress
+    private let lock = NSLock()
+    private var observation: NSKeyValueObservation?
 
     init(_ progress: Progress) {
         self.progress = progress
     }
 
-    func urlSession(_: URLSession, downloadTask _: URLSessionDownloadTask, didFinishDownloadingTo _: URL) {}
-
-    func urlSession(
-        _: URLSession,
-        downloadTask _: URLSessionDownloadTask,
-        didWriteData _: Int64,
-        totalBytesWritten: Int64,
-        totalBytesExpectedToWrite: Int64,
-    ) {
-        if totalBytesExpectedToWrite > 0 { self.progress.totalUnitCount = totalBytesExpectedToWrite }
-        self.progress.completedUnitCount = totalBytesWritten
+    func urlSession(_: URLSession, didCreateTask task: URLSessionTask) {
+        let progress = self.progress
+        let observation = task.observe(\.countOfBytesReceived) { task, _ in
+            let expected = task.countOfBytesExpectedToReceive
+            // Not an error's few bytes, which would look like a finished download.
+            guard expected > 0, (task.response as? HTTPURLResponse)?.statusCode == 200 else { return }
+            if progress.totalUnitCount != expected { progress.totalUnitCount = expected }
+            progress.completedUnitCount = task.countOfBytesReceived
+        }
+        self.lock.withLock { self.observation = observation }
     }
 }

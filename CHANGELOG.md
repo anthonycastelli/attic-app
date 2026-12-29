@@ -24,6 +24,11 @@ Releasing renames Unreleased to the version and date and sets `MARKETING_VERSION
 
 - Open the Admin Console opens your public address when you have one, so it works away from
   home (needs server 0.2.9 or later).
+- Downloads show their progress in Finder and in Activity. They sat at zero until the file was
+  done.
+- At home, Attic keeps using your home network. About a week after signing in, a routine
+  certificate change on the server made the app go through your public address instead, so
+  downloads were slow to start and slow to finish (needs server 0.2.9 or later).
 - After two people edited the same file, your next save could replace the other person's
   version. Attic now fetches their version once your edit is safe in the conflicted copy.
 - A download that raced with someone else's change could be marked as the newer version, and

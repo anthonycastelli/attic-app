@@ -18,6 +18,9 @@ public struct ServerAccount: Codable, Sendable, Hashable {
     /// SHA-256 of the home certificate's root, hex. Caddy's own CA signs the home address,
     /// which no device trusts by default, so the app pins it instead.
     public var certificatePin: String?
+    /// The home certificate's root itself (DER), which the app trusts instead of the pin once
+    /// the server has shared it. Missing with servers older than 0.2.9.
+    public var rootCertificate: Data?
     public var deviceID: UUID
     public var user: UserDTO
     /// What the server offers beyond the basics, from its server info. Missing from
@@ -37,6 +40,7 @@ public struct ServerAccount: Codable, Sendable, Hashable {
         deviceID: UUID,
         user: UserDTO,
         homeWebURL: URL? = nil,
+        rootCertificate: Data? = nil,
     ) {
         self.serverID = serverID
         self.serverName = serverName
@@ -44,8 +48,14 @@ public struct ServerAccount: Codable, Sendable, Hashable {
         self.homeWebURL = homeWebURL
         self.remoteURL = remoteURL
         self.certificatePin = certificatePin
+        self.rootCertificate = rootCertificate
         self.deviceID = deviceID
         self.user = user
+    }
+
+    /// How to check the home address's certificate.
+    var homeTrust: CertificateTrust.Policy {
+        self.rootCertificate.map { .anchored($0) } ?? self.certificatePin.map { .pinned($0) } ?? .system
     }
 
     public var rootItemID: UUID? { self.user.rootItemID }
@@ -67,6 +77,10 @@ public struct ServerAccount: Codable, Sendable, Hashable {
         self.homeWebURL = info.lanURL ?? self.homeWebURL
         self.remoteURL = info.remoteURL
         if let pin = info.lanCertificatePin { self.certificatePin = pin }
+        if let root = info.lanRootCertificate, let pin = CertificateTrust.pin(ofDER: root) {
+            self.rootCertificate = root
+            self.certificatePin = pin
+        }
         self.features = info.features
         self.serverVersion = info.version
         self.latestServerRelease = info.latestRelease
