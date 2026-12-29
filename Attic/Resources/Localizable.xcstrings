@@ -16,6 +16,7 @@
       }
     },
     "%@ extra" : {},
+    "%@ for all" : {},
     "%@ left in Attic. You've used %@ of %@." : {
       "localizations" : {
         "en" : {

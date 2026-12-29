@@ -21,14 +21,24 @@ public struct TransferSnapshot: Codable, Sendable, Equatable {
         public var completedBytes: Int64
         public var totalBytes: Int64
         public var startedAt: Date
+        /// Nil until it has moved for a few seconds, and while it's stalled.
+        public var bytesPerSecond: Double?
 
-        public init(id: UUID = UUID(), direction: TransferDirection, name: String, completedBytes: Int64, totalBytes: Int64, startedAt: Date) {
+        public init(
+            id: UUID = UUID(), direction: TransferDirection, name: String, completedBytes: Int64, totalBytes: Int64,
+            startedAt: Date, bytesPerSecond: Double? = nil,
+        ) {
             self.id = id
             self.direction = direction
             self.name = name
             self.completedBytes = completedBytes
             self.totalBytes = totalBytes
             self.startedAt = startedAt
+            self.bytesPerSecond = bytesPerSecond
+        }
+
+        public var estimatedTimeRemaining: TimeInterval? {
+            TransferMeter.timeRemaining(completed: self.completedBytes, total: self.totalBytes, bytesPerSecond: self.bytesPerSecond)
         }
 
         public var fraction: Double {
@@ -43,12 +53,14 @@ public struct TransferSnapshot: Codable, Sendable, Equatable {
         public var finished = 0
         public var completedBytes: Int64 = 0
         public var totalBytes: Int64 = 0
+        public var bytesPerSecond: Double?
 
-        public init(active: Int = 0, finished: Int = 0, completedBytes: Int64 = 0, totalBytes: Int64 = 0) {
+        public init(active: Int = 0, finished: Int = 0, completedBytes: Int64 = 0, totalBytes: Int64 = 0, bytesPerSecond: Double? = nil) {
             self.active = active
             self.finished = finished
             self.completedBytes = completedBytes
             self.totalBytes = totalBytes
+            self.bytesPerSecond = bytesPerSecond
         }
     }
 
@@ -111,6 +123,7 @@ public final class TransferMonitor: Sendable {
         var totalBytes: Int64
         var progress: Progress
         var startedAt: Date
+        var meter = TransferMeter()
 
         var completedBytes: Int64 {
             // A retried upload (a conflicted copy) adds to the same progress again.
@@ -126,6 +139,8 @@ public final class TransferMonitor: Sendable {
     private struct State {
         var active: [UUID: Active] = [:]
         var finished: [TransferDirection: Finished] = [:]
+        /// Each direction's speed overall, across files finishing and starting.
+        var meters: [TransferDirection: TransferMeter] = [:]
         var publishing = false
         var idleTicks = 0
     }
@@ -212,7 +227,10 @@ public final class TransferMonitor: Sendable {
         var totals: [TransferDirection: TransferSnapshot.Totals] = [:]
         for direction in TransferDirection.allCases {
             let finished = state.finished[direction] ?? Finished()
-            totals[direction] = TransferSnapshot.Totals(finished: finished.count, completedBytes: finished.bytes, totalBytes: finished.bytes)
+            totals[direction] = TransferSnapshot.Totals(
+                finished: finished.count, completedBytes: finished.bytes, totalBytes: finished.bytes,
+                bytesPerSecond: state.meters[direction]?.bytesPerSecond(at: now),
+            )
         }
         var files: [TransferSnapshot.File] = []
         for (id, transfer) in state.active {
@@ -228,6 +246,7 @@ public final class TransferMonitor: Sendable {
                     completedBytes: completed,
                     totalBytes: transfer.totalBytes,
                     startedAt: transfer.startedAt,
+                    bytesPerSecond: transfer.meter.bytesPerSecond(at: now),
                 ))
             }
         }
@@ -260,12 +279,27 @@ public final class TransferMonitor: Sendable {
                 state.idleTicks += 1
                 if state.idleTicks > self.idleTicksBeforeReset {
                     state.finished = [:]
+                    state.meters = [:]
                     state.idleTicks = 0
                     state.publishing = false
                     return nil
                 }
             }
+            Self.measure(&state, now: now)
             return Self.snapshot(of: state, now: now)
+        }
+    }
+
+    private static func measure(_ state: inout State, now: Date) {
+        var completed: [TransferDirection: Int64] = [:]
+        for (id, transfer) in state.active {
+            let bytes = transfer.completedBytes
+            completed[transfer.direction, default: 0] += bytes
+            state.active[id]?.meter.add(bytes, at: now)
+        }
+        for direction in TransferDirection.allCases {
+            let total = (state.finished[direction]?.bytes ?? 0) + (completed[direction] ?? 0)
+            state.meters[direction, default: TransferMeter()].add(total, at: now)
         }
     }
 
@@ -337,13 +371,17 @@ public struct TransferSummary: Sendable, Equatable, Identifiable {
             self.totalBytes = system.totalBytes
             self.completedFiles = system.completedFiles ?? (system.totalFiles == nil ? nil : totals.finished)
             self.totalFiles = system.totalFiles
-            self.estimatedTimeRemaining = system.estimatedTimeRemaining
+            self.estimatedTimeRemaining = system.estimatedTimeRemaining ?? TransferMeter.timeRemaining(
+                completed: system.completedBytes, total: system.totalBytes, bytesPerSecond: totals.bytesPerSecond,
+            )
         } else {
             self.completedBytes = totals.completedBytes
             self.totalBytes = totals.totalBytes
             self.completedFiles = totals.finished
             self.totalFiles = totals.finished + totals.active
-            self.estimatedTimeRemaining = nil
+            self.estimatedTimeRemaining = TransferMeter.timeRemaining(
+                completed: totals.completedBytes, total: totals.totalBytes, bytesPerSecond: totals.bytesPerSecond,
+            )
         }
         self.fraction = self.totalBytes > 0 ? min(Double(self.completedBytes) / Double(self.totalBytes), 1) : 0
     }

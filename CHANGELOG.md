@@ -14,6 +14,8 @@ Releasing renames Unreleased to the version and date and sets `MARKETING_VERSION
 - Notifications has its own section in Settings (in Account on iPhone and iPad), with a switch
   for each type: comments, mentions, files added to shared folders, files sent to your
   requests, copied links and Attic updates. Another switch turns their sounds off.
+- Uploads and downloads in Recent Activity show how much time is left, for each file and for
+  everything still moving.
 
 ### Changed
 

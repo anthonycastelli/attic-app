@@ -83,12 +83,12 @@
                 while !Task.isCancelled {
                     let snapshot = TransferSnapshot(
                         files: [
-                            .init(direction: .upload, name: "Kitchen remodel walkthrough.mov", completedBytes: 310_000_000, totalBytes: 712_000_000, startedAt: .now),
+                            .init(direction: .upload, name: "Kitchen remodel walkthrough.mov", completedBytes: 310_000_000, totalBytes: 712_000_000, startedAt: .now, bytesPerSecond: 3_000_000),
                             .init(direction: .upload, name: "Package.resolved", completedBytes: 6000, totalBytes: 8000, startedAt: .now),
                             .init(direction: .upload, name: "AtticClient.swift", completedBytes: 9000, totalBytes: 24000, startedAt: .now),
-                            .init(direction: .download, name: "Taxes 2025.pdf", completedBytes: 1_200_000, totalBytes: 4_000_000, startedAt: .now),
+                            .init(direction: .download, name: "Taxes 2025.pdf", completedBytes: 1_200_000, totalBytes: 4_000_000, startedAt: .now, bytesPerSecond: 100_000),
                         ],
-                        uploads: .init(active: 14, finished: 398, completedBytes: 341_000_000, totalBytes: 790_000_000),
+                        uploads: .init(active: 14, finished: 398, completedBytes: 341_000_000, totalBytes: 790_000_000, bytesPerSecond: 3_000_000),
                         downloads: .init(active: 1, completedBytes: 1_200_000, totalBytes: 4_000_000),
                     )
                     try? JSONEncoder().encode(snapshot).write(to: url, options: .atomic)

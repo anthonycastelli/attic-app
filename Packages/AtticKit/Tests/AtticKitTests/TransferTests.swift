@@ -119,4 +119,53 @@ struct TransferTests {
         // Nothing moving: no summary.
         #expect(TransferSummary(.download, snapshot: snapshot, system: nil) == nil)
     }
+
+    @Test func timeLeftComesFromTheLastFewSeconds() throws {
+        let (monitor, _) = self.monitor()
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        let progress = Progress(totalUnitCount: 10000)
+        let id = monitor.begin(.download, name: "Movie.mov", totalBytes: 10000, progress: progress, now: start)
+        func tick(_ second: Int, _ bytes: Int64) throws -> TransferSnapshot {
+            progress.completedUnitCount = bytes
+            return try #require(monitor.tick(now: start.addingTimeInterval(TimeInterval(second))))
+        }
+        // Too soon to say.
+        #expect(try tick(0, 0).files.first?.estimatedTimeRemaining == nil)
+        #expect(try tick(1, 100).files.first?.estimatedTimeRemaining == nil)
+        _ = try tick(2, 200)
+        let steady = try tick(4, 400)
+        #expect(steady.files.first?.estimatedTimeRemaining == 96)
+        #expect(TransferSummary(.download, snapshot: steady, system: nil)?.estimatedTimeRemaining == 96)
+        // Files the system still has queued count toward the time for all.
+        let system = TransferSummary.System(completedBytes: 400, totalBytes: 20400, completedFiles: 0, totalFiles: 2, estimatedTimeRemaining: nil)
+        #expect(TransferSummary(.download, snapshot: steady, system: system)?.estimatedTimeRemaining == 200)
+        // Faster now: the slow start drops out of the average.
+        for second in 5...30 { _ = try tick(second, 400 + Int64(second - 4) * 200) }
+        #expect(try tick(31, 5800).files.first?.estimatedTimeRemaining == 21)
+        // Stalled for the whole window: no guess.
+        for second in 32...46 { _ = try tick(second, 5800) }
+        #expect(try tick(47, 5800).files.first?.estimatedTimeRemaining == nil)
+        monitor.end(id, succeeded: true)
+        #expect(monitor.snapshot().downloads.finished == 1)
+    }
+
+    @Test func slowChunksStillGiveATime() {
+        // A chunk every 20 seconds, longer than the window.
+        var meter = TransferMeter()
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        for second in 0...100 {
+            meter.add(Int64(second / 20) * 8000, at: start.addingTimeInterval(TimeInterval(second)))
+            let speed = meter.bytesPerSecond(at: start.addingTimeInterval(TimeInterval(second)))
+            #expect(speed == (second < 20 ? nil : 400))
+        }
+    }
+
+    @Test func timeLeftReadsWithoutFlickering() {
+        #expect(TimeInterval(2).formattedTimeLeft == "A few seconds left")
+        #expect(TimeInterval(41).formattedTimeLeft == TimeInterval(44).formattedTimeLeft)
+        #expect(TimeInterval(56).formattedTimeLeft == TimeInterval(60).formattedTimeLeft)
+        #expect(TimeInterval(100).formattedTimeLeft.contains("2") && TimeInterval(100).formattedTimeLeft.hasSuffix("left"))
+        #expect(TimeInterval(5400).formattedTimeLeft.contains("30"))
+        #expect(TimeInterval(100_000).formattedTimeLeft == "More than a day left")
+    }
 }

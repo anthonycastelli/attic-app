@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ left" : {
+
+    },
     "%@ of %@ used" : {
       "localizations" : {
         "en" : {
@@ -15,6 +18,12 @@
 
     },
     "A different Attic server is answering at %@. If your server was reset or reinstalled, sign in again." : {
+
+    },
+    "A few seconds left" : {
+
+    },
+    "Almost full" : {
 
     },
     "At home" : {
@@ -35,7 +44,13 @@
     "File Info…" : {
 
     },
+    "Full" : {
+
+    },
     "Keep Downloaded" : {
+
+    },
+    "More than a day left" : {
 
     },
     "Offline" : {
@@ -45,6 +60,9 @@
 
     },
     "Share with…" : {
+
+    },
+    "Storage used" : {
 
     },
     "The server sent an unexpected answer (%lld)." : {

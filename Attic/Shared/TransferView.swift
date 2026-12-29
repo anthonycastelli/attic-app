@@ -1,8 +1,8 @@
 import AtticKit
 import SwiftUI
 
-/// A file moving right now, as a row of Recent Activity: its name, then a bar and how much
-/// has moved where a finished file shows "Downloaded · 10 seconds ago". Once it finishes,
+/// A file moving right now, as a row of Recent Activity: its name and the time left, then a
+/// bar and how much has moved where a finished file shows "Downloaded · 10 seconds ago". Once it finishes,
 /// the File Provider logs it and the same file comes back as an ordinary activity row.
 struct TransferringFileRow: View {
     let file: TransferSnapshot.File
@@ -17,9 +17,15 @@ struct TransferringFileRow: View {
                 .symbolEffect(.pulse, options: .repeating)
                 .frame(width: self.iconWidth)
             VStack(alignment: .leading, spacing: 3) {
-                Text(self.file.name)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                HStack(spacing: 8) {
+                    Text(self.file.name)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer(minLength: 0)
+                    if let left = self.file.estimatedTimeRemaining {
+                        TimeLeftText(left.formattedTimeLeft)
+                    }
+                }
                 HStack(spacing: 8) {
                     ProgressView(value: self.file.fraction)
                         .controlSize(.mini)
@@ -33,7 +39,27 @@ struct TransferringFileRow: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(self.file.direction == .upload ? "Uploading \(self.file.name)" : "Downloading \(self.file.name)"))
-        .accessibilityValue(Text(self.file.fraction, format: .percent.precision(.fractionLength(0))))
+        .accessibilityValue(Text(verbatim: self.accessibilityValue))
+    }
+
+    private var accessibilityValue: String {
+        [self.file.fraction.formatted(.percent.precision(.fractionLength(0))), self.file.estimatedTimeRemaining?.formattedTimeLeft]
+            .compactMap(\.self).joined(separator: ", ")
+    }
+}
+
+/// "2 min left", at the end of a transfer's row.
+private struct TimeLeftText: View {
+    let text: String
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(verbatim: self.text)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .monospacedDigit()
+            .fixedSize()
     }
 }
 
@@ -59,6 +85,10 @@ struct MoreTransfersRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
+                Spacer(minLength: 0)
+                if let left = self.summary.estimatedTimeRemaining {
+                    TimeLeftText(String(localized: "\(left.formattedTimeLeft) for all"))
+                }
             }
         }
     }
@@ -67,10 +97,10 @@ struct MoreTransfersRow: View {
 #if DEBUG
     #Preview("Transfers") {
         let files = [
-            TransferSnapshot.File(direction: .upload, name: "Kitchen remodel walkthrough.mov", completedBytes: 310_000_000, totalBytes: 712_000_000, startedAt: .now),
+            TransferSnapshot.File(direction: .upload, name: "Kitchen remodel walkthrough.mov", completedBytes: 310_000_000, totalBytes: 712_000_000, startedAt: .now, bytesPerSecond: 3_000_000),
             TransferSnapshot.File(direction: .download, name: "WH_crystal_fallen_leaning_M_01_Break.fbx", completedBytes: 1_200_000, totalBytes: 4_000_000, startedAt: .now),
         ]
-        let snapshot = TransferSnapshot(files: [files[0]], uploads: .init(active: 11, finished: 128, completedBytes: 340_000_000, totalBytes: 790_000_000))
+        let snapshot = TransferSnapshot(files: [files[0]], uploads: .init(active: 11, finished: 128, completedBytes: 340_000_000, totalBytes: 790_000_000, bytesPerSecond: 2_000_000))
         return VStack(alignment: .leading, spacing: 6) {
             ForEach(files) { TransferringFileRow(file: $0) }
             MoreTransfersRow(summary: TransferSummary(.upload, snapshot: snapshot, system: nil)!)
